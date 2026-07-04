@@ -19,12 +19,12 @@ const (
 	// directional pair from re-establishing after positions close. A tight value
 	// here (e.g. 2) starves the strategy: once a couple opens fire, every later
 	// cycle is blocked and the book drains to flat. Keep it generous.
-	autopilotMaxOpensPerHour        = 30
-	autopilotMaxOpensPerCycle       = 6
-	earlyCloseStopLossBypassPct     = -2.5
-	earlyCloseTakeProfitBypassPct   = 5.0
-	noiseCloseLossFloorPct          = -1.0
-	noiseCloseProfitCeilingPct      = 2.0
+	autopilotMaxOpensPerHour      = 30
+	autopilotMaxOpensPerCycle     = 6
+	earlyCloseStopLossBypassPct   = -2.5
+	earlyCloseTakeProfitBypassPct = 5.0
+	noiseCloseLossFloorPct        = -1.0
+	noiseCloseProfitCeilingPct    = 2.0
 )
 
 func isOpenAction(action string) bool {

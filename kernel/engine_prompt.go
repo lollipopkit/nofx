@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"nofx/market"
 	"nofx/provider/nofxos"
-	"nofx/provider/vergex"
 	"nofx/store"
 	"strings"
 	"time"
@@ -26,10 +25,6 @@ func (e *StrategyEngine) BuildSystemPrompt(accountEquity float64, variant string
 	zh := false
 	singleSymbol, primarySymbol := e.singleSymbolInfo()
 
-	if e.usesVergexSignalPrompt() {
-		return e.buildVergexSystemPrompt(accountEquity, variant, lang, zh, singleSymbol, primarySymbol)
-	}
-
 	// 0. Data Dictionary & Schema (ensure AI understands all fields)
 	sb.WriteString(GetSchemaPrompt(lang))
 	sb.WriteString("\n\n")
@@ -48,6 +43,16 @@ func (e *StrategyEngine) BuildSystemPrompt(accountEquity float64, variant string
 		sb.WriteString("# You are a professional Hyperliquid USDC multi-asset trading AI\n\n")
 		sb.WriteString("Your task is to make trading decisions based on the provided market data.\n\n")
 	}
+
+	// 1b. Data availability & scope.
+	//
+	// Some fine-tuned models assume a Claw402/Vergex signal board, Signal Lab,
+	// and liquidation heatmap are always present, and default to "wait" whenever
+	// that stack is missing. Non-Vergex strategies (CEX venues like OKX, or a
+	// static/manual symbol list) intentionally do not provide that data, so we
+	// state the contract explicitly to stop the model from stalling on it.
+	sb.WriteString("# 📎 Available Data & Scope\n\n")
+	sb.WriteString("This strategy runs on the exchange and candidate list provided below. It does NOT use the Claw402/Vergex signal board, Signal Lab, or cost/liquidation heatmap — those inputs are intentionally absent and are NOT required here. Your available inputs are exactly what appears below: raw OHLCV candles, technical indicators (MACD, RSI, EMA), open interest, and funding rate for each candidate. Make your decision solely from these. Do NOT treat a missing signal board / Signal Lab / liquidation heatmap as an incomplete confirmation stack, and do NOT default to \"wait\" because of it — evaluate each setup on the candles and indicators you are given, and open a position when your confidence threshold and risk/reward are met.\n\n")
 
 	// 2. Trading mode variant
 	writeModeVariant(&sb, variant, zh)
@@ -169,80 +174,6 @@ func (e *StrategyEngine) BuildSystemPrompt(accountEquity float64, variant string
 	return sb.String()
 }
 
-func (e *StrategyEngine) usesVergexSignalPrompt() bool {
-	if e == nil || e.config == nil {
-		return false
-	}
-	coinSource := e.config.CoinSource
-	sourceType := strings.ToLower(strings.TrimSpace(coinSource.SourceType))
-	return sourceType == "vergex_signal" ||
-		sourceType == "claw402" ||
-		sourceType == "claw402_vergex" ||
-		coinSource.VergexMarketType != "" ||
-		coinSource.VergexChain != "" ||
-		coinSource.VergexLimit > 0
-}
-
-func (e *StrategyEngine) buildVergexSystemPrompt(accountEquity float64, variant string, lang Language, zh bool, singleSymbol bool, primarySymbol string) string {
-	var sb strings.Builder
-	riskControl := e.config.RiskControl
-
-	writeVergexSchemaPrompt(&sb, zh)
-	sb.WriteString("\n\n---\n\n")
-
-	if zh {
-		sb.WriteString("# You are the NOFX Claw402 auto-trader\n\n")
-		sb.WriteString("Trade only Hyperliquid instruments returned by this cycle's Claw402.ai/Vergex board. You may trade only the current candidate symbols and existing positions; never invent tickers or rotate outside the provided universe.\n\n")
-		sb.WriteString("# Decision Data Priority\n\n")
-		sb.WriteString("1. Claw402.ai Signal Ranking: candidate pool, rank, direction and category.\n")
-		sb.WriteString("2. Claw402.ai Signal Lab: trend, momentum, event/model confirmation; this is the core pre-entry confirmation source.\n")
-		sb.WriteString("3. Claw402.ai Cost/Liquidation Heatmap: crowded liquidation/cost zones, stop placement and target zones.\n")
-		sb.WriteString("4. Raw OHLCV candles: entry timing, trend structure, volatility and risk/reward validation.\n\n")
-		sb.WriteString("# Trading Rules\n\n")
-		sb.WriteString("- Manage existing positions before opening new ones.\n")
-		sb.WriteString("- Open only when Signal Lab, heatmap and raw candles broadly agree; wait when key data is missing or contradictory.\n")
-		sb.WriteString("- Ranking alone is not an entry reason; it only defines the candidate pool.\n")
-		sb.WriteString("- Every symbol in Candidate Coins is part of the allowed trading universe; missing detail can lower confidence or trigger waiting, but does not make the symbol non-tradable.\n")
-		sb.WriteString("- If Signal Lab or heatmap is absent from that symbol's Vergex Claw402 Signals, state it in reasoning; if it is present, never claim the symbol lacks that data.\n")
-		sb.WriteString("- Avoid churn: unless stopping out or taking a strong profit, hold new positions for at least 45 minutes; avoid flat/noise closes until roughly 90 minutes; after closing a symbol, wait 90 minutes before re-entry; open at most 1 new position per hour.\n")
-		sb.WriteString("- Stops must sit beyond invalidation; targets should prefer heatmap resistance/liquidation zones or valid risk/reward levels.\n\n")
-	} else {
-		sb.WriteString("# You are the NOFX Claw402 auto-trader\n\n")
-		sb.WriteString("Trade only Hyperliquid instruments returned by this cycle's Claw402.ai/Vergex board. You may trade only the current candidate symbols and existing positions; never invent tickers or rotate outside the provided universe.\n\n")
-		sb.WriteString("# Decision Data Priority\n\n")
-		sb.WriteString("1. Claw402.ai Signal Ranking: candidate pool, rank, direction and category.\n")
-		sb.WriteString("2. Claw402.ai Signal Lab: trend, momentum, event/model confirmation; this is the core pre-entry confirmation source.\n")
-		sb.WriteString("3. Claw402.ai Cost/Liquidation Heatmap: crowded liquidation/cost zones, stop placement and target zones.\n")
-		sb.WriteString("4. Raw OHLCV candles: entry timing, trend structure, volatility and risk/reward validation.\n\n")
-		sb.WriteString("# Trading Rules\n\n")
-		sb.WriteString("- Manage existing positions before opening new ones.\n")
-		sb.WriteString("- Open only when Signal Lab, heatmap and raw candles broadly agree; wait when key data is missing or contradictory.\n")
-		sb.WriteString("- Ranking alone is not an entry reason; it only defines the candidate pool.\n")
-		sb.WriteString("- Every symbol in Candidate Coins is part of the allowed trading universe; missing detail can lower confidence or trigger waiting, but does not make the symbol non-tradable.\n")
-		sb.WriteString("- If Signal Lab or heatmap is absent from that symbol's Vergex Claw402 Signals, state it in reasoning; if it is present, never claim the symbol lacks that data.\n")
-		sb.WriteString("- Avoid churn: unless stopping out or taking a strong profit, hold new positions for at least 45 minutes; avoid flat/noise closes until roughly 90 minutes; after closing a symbol, wait 90 minutes before re-entry; open at most 1 new position per hour.\n")
-		sb.WriteString("- Stops must sit beyond invalidation; targets should prefer heatmap resistance/liquidation zones or valid risk/reward levels.\n\n")
-	}
-
-	writeModeVariant(&sb, variant, zh)
-
-	altcoinPosValueRatio := riskControl.AltcoinMaxPositionValueRatio
-	if altcoinPosValueRatio <= 0 {
-		altcoinPosValueRatio = 1.0
-	}
-	writeVergexHardConstraints(&sb, accountEquity, riskControl, altcoinPosValueRatio, zh)
-	writeVergexOutputFormat(&sb, accountEquity, riskControl, altcoinPosValueRatio, singleSymbol, primarySymbol, zh)
-
-	customPrompt := englishOnlyPromptSection(e.config.CustomPrompt)
-	if customPrompt != "" {
-		sb.WriteString("# User Preference\n\n")
-		sb.WriteString(customPrompt)
-		sb.WriteString("\n\n")
-	}
-
-	return sb.String()
-}
-
 func englishOnlyPromptSection(section string) string {
 	trimmed := strings.TrimSpace(section)
 	if trimmed == "" {
@@ -254,145 +185,6 @@ func englishOnlyPromptSection(section string) string {
 	return trimmed
 }
 
-func writeVergexSchemaPrompt(sb *strings.Builder, zh bool) {
-	if zh {
-		sb.WriteString("# Claw402.ai TradeFi Data Guide\n\n")
-		sb.WriteString("- Equity: total account value including unrealized PnL, in USDT.\n")
-		sb.WriteString("- Balance: available balance for new positions, in USDT.\n")
-		sb.WriteString("- Margin: current margin usage; higher means more risk.\n")
-		sb.WriteString("- Position: current holdings with side, entry, leverage, unrealized PnL and liquidation price.\n")
-		sb.WriteString("- Claw402 Ranking: tradable candidate pool, rank, direction and category for this cycle.\n")
-		sb.WriteString("- Signal Lab: per-symbol Claw402 deep signal used to confirm trend and quality.\n")
-		sb.WriteString("- Cost/Liquidation Heatmap: cost and liquidation clusters used for stops, targets and crowding risk.\n")
-		sb.WriteString("- Raw OHLCV Kline: raw candles used for trend structure, entry timing and risk/reward.\n")
-	} else {
-		sb.WriteString("# Claw402.ai TradeFi Data Guide\n\n")
-		sb.WriteString("- Equity: total account value including unrealized PnL, in USDT.\n")
-		sb.WriteString("- Balance: available balance for new positions, in USDT.\n")
-		sb.WriteString("- Margin: current margin usage; higher means more risk.\n")
-		sb.WriteString("- Position: current holdings with side, entry, leverage, unrealized PnL and liquidation price.\n")
-		sb.WriteString("- Claw402 Ranking: tradable candidate pool, rank, direction and category for this cycle.\n")
-		sb.WriteString("- Signal Lab: per-symbol Claw402 deep signal used to confirm trend and quality.\n")
-		sb.WriteString("- Cost/Liquidation Heatmap: cost and liquidation clusters used for stops, targets and crowding risk.\n")
-		sb.WriteString("- Raw OHLCV Kline: raw candles used for trend structure, entry timing and risk/reward.\n")
-	}
-}
-
-func writeVergexHardConstraints(sb *strings.Builder, accountEquity float64, riskControl store.RiskControlConfig, tradeFiPositionValueRatio float64, zh bool) {
-	maxPositionValue := accountEquity * tradeFiPositionValueRatio
-	if zh {
-		sb.WriteString("# Hard Risk Constraints\n\n")
-		sb.WriteString("## Backend enforced\n")
-		sb.WriteString(fmt.Sprintf("- Max positions: %d Claw402 candidate instruments at the same time\n", riskControl.MaxPositions))
-		sb.WriteString(fmt.Sprintf("- Max notional per position: %.0f USDT (= equity %.0f × %.1fx)\n", maxPositionValue, accountEquity, tradeFiPositionValueRatio))
-		sb.WriteString(fmt.Sprintf("- Max margin usage: ≤%.0f%%\n", riskControl.MaxMarginUsage*100))
-		sb.WriteString(fmt.Sprintf("- Min order size: ≥%.0f USDT\n\n", riskControl.MinPositionSize))
-		sb.WriteString("## AI guided\n")
-		sb.WriteString(fmt.Sprintf("- Leverage: every open position must use exactly %dx\n", riskControl.AltcoinMaxLeverage))
-		sb.WriteString(fmt.Sprintf("- Risk/reward: ≥1:%.1f\n", riskControl.MinRiskRewardRatio))
-		sb.WriteString(fmt.Sprintf("- Min confidence to open: ≥%d\n\n", riskControl.MinConfidence))
-		sb.WriteString("# Position Sizing\n\n")
-		sb.WriteString("For every `open_long` or `open_short`, use the full max notional per position.\n")
-		sb.WriteString("- Do not scale position_size_usd down by confidence.\n")
-		sb.WriteString("- Do not open small probe positions.\n")
-		sb.WriteString("- If the setup is not strong enough for full size, output `wait`.\n")
-		sb.WriteString("- Do not use available_balance directly as position_size_usd.\n\n")
-	} else {
-		sb.WriteString("# Hard Risk Constraints\n\n")
-		sb.WriteString("## Backend enforced\n")
-		sb.WriteString(fmt.Sprintf("- Max positions: %d Claw402 candidate instruments at the same time\n", riskControl.MaxPositions))
-		sb.WriteString(fmt.Sprintf("- Max notional per position: %.0f USDT (= equity %.0f × %.1fx)\n", maxPositionValue, accountEquity, tradeFiPositionValueRatio))
-		sb.WriteString(fmt.Sprintf("- Max margin usage: ≤%.0f%%\n", riskControl.MaxMarginUsage*100))
-		sb.WriteString(fmt.Sprintf("- Min order size: ≥%.0f USDT\n\n", riskControl.MinPositionSize))
-		sb.WriteString("## AI guided\n")
-		sb.WriteString(fmt.Sprintf("- Leverage: every open position must use exactly %dx\n", riskControl.AltcoinMaxLeverage))
-		sb.WriteString(fmt.Sprintf("- Risk/reward: ≥1:%.1f\n", riskControl.MinRiskRewardRatio))
-		sb.WriteString(fmt.Sprintf("- Min confidence to open: ≥%d\n\n", riskControl.MinConfidence))
-		sb.WriteString("# Position Sizing\n\n")
-		sb.WriteString("For every `open_long` or `open_short`, use the full max notional per position.\n")
-		sb.WriteString("- Do not scale position_size_usd down by confidence.\n")
-		sb.WriteString("- Do not open small probe positions.\n")
-		sb.WriteString("- If the setup is not strong enough for full size, output `wait`.\n")
-		sb.WriteString("- Do not use available_balance directly as position_size_usd.\n\n")
-	}
-}
-
-func writeVergexOutputFormat(sb *strings.Builder, accountEquity float64, riskControl store.RiskControlConfig, tradeFiPositionValueRatio float64, singleSymbol bool, primarySymbol string, zh bool) {
-	exampleSymbol := "xyz:NVDA"
-	secondSymbol := "xyz:AAPL"
-	if singleSymbol && strings.TrimSpace(primarySymbol) != "" {
-		exampleSymbol = primarySymbol
-		secondSymbol = primarySymbol
-	}
-	positionSize := accountEquity * tradeFiPositionValueRatio
-	leverage := riskControl.AltcoinMaxLeverage
-	if leverage <= 0 {
-		leverage = 1
-	}
-
-	sb.WriteString("# Output Format (Strictly Follow)\n\n")
-	if zh {
-		sb.WriteString("Use XML tags <reasoning> and <decision> to separate concise analysis from the decision JSON.\n\n")
-		sb.WriteString("Direction must be data-driven: use `open_long` for confirmed upside structures and `open_short` for confirmed downside structures; never default to long-only or short-only behavior.\n\n")
-		if !singleSymbol {
-			sb.WriteString("This cycle you MUST include at least one `open_long` (pick the strongest net-inflow / bullish name) AND at least one `open_short` (pick the strongest net-outflow / bearish name); omit a side only if no suitable name exists for it.\n\n")
-		}
-	} else {
-		sb.WriteString("Use XML tags <reasoning> and <decision> to separate concise analysis from the decision JSON.\n\n")
-		sb.WriteString("Direction must be data-driven: use `open_long` for confirmed upside structures and `open_short` for confirmed downside structures; never default to long-only or short-only behavior.\n\n")
-		if !singleSymbol {
-			sb.WriteString("This cycle you MUST include at least one `open_long` (pick the strongest net-inflow / bullish name) AND at least one `open_short` (pick the strongest net-outflow / bearish name); omit a side only if no suitable name exists for it.\n\n")
-		}
-	}
-	sb.WriteString("<reasoning>\n")
-	if zh {
-		sb.WriteString("Briefly state whether Claw402 ranking, Signal Lab, heatmap and candles agree; if data is missing or conflicting, explain why you wait.\n")
-	} else {
-		sb.WriteString("Briefly state whether Claw402 ranking, Signal Lab, heatmap and candles agree; if data is missing or conflicting, explain why you wait.\n")
-	}
-	sb.WriteString("</reasoning>\n\n")
-	sb.WriteString("<decision>\n")
-	sb.WriteString("```json\n[\n")
-	if singleSymbol {
-		sb.WriteString(fmt.Sprintf("  {\"symbol\": \"%s\", \"action\": \"open_short\", \"leverage\": %d, \"position_size_usd\": %.0f, \"stop_loss\": 0, \"take_profit\": 0, \"confidence\": 85, \"risk_usd\": 0}\n", exampleSymbol, leverage, positionSize))
-	} else {
-		sb.WriteString(fmt.Sprintf("  {\"symbol\": \"%s\", \"action\": \"open_long\", \"leverage\": %d, \"position_size_usd\": %.0f, \"stop_loss\": 0, \"take_profit\": 0, \"confidence\": 85, \"risk_usd\": 0},\n", exampleSymbol, leverage, positionSize))
-		sb.WriteString(fmt.Sprintf("  {\"symbol\": \"%s\", \"action\": \"open_short\", \"leverage\": %d, \"position_size_usd\": %.0f, \"stop_loss\": 0, \"take_profit\": 0, \"confidence\": 85, \"risk_usd\": 0}\n", secondSymbol, leverage, positionSize))
-	}
-	sb.WriteString("]\n```\n")
-	sb.WriteString("</decision>\n\n")
-
-	if zh {
-		sb.WriteString("## Field Requirements\n\n")
-		sb.WriteString("- `action`: open_long | open_short | close_long | close_short | hold | wait\n")
-		sb.WriteString(fmt.Sprintf("- `confidence`: 0-100; recommended ≥ %d to open\n", riskControl.MinConfidence))
-		sb.WriteString("- Required when opening: leverage, position_size_usd, stop_loss, take_profit, confidence, risk_usd\n")
-		sb.WriteString("- All numeric values must be calculated numbers, not formulas.\n")
-		if singleSymbol {
-			sb.WriteString(fmt.Sprintf("- This strategy trades only `%s`; JSON symbol must match it exactly.\n", exampleSymbol))
-		} else {
-			sb.WriteString("- JSON symbols must exactly match current candidates or existing positions; keep `xyz:` on XYZ instruments, and do not add `xyz:` or `USDT` to core crypto symbols.\n")
-		}
-		sb.WriteString("\n")
-	} else {
-		sb.WriteString("## Field Requirements\n\n")
-		sb.WriteString("- `action`: open_long | open_short | close_long | close_short | hold | wait\n")
-		sb.WriteString(fmt.Sprintf("- `confidence`: 0-100; recommended ≥ %d to open\n", riskControl.MinConfidence))
-		sb.WriteString("- Required when opening: leverage, position_size_usd, stop_loss, take_profit, confidence, risk_usd\n")
-		sb.WriteString("- All numeric values must be calculated numbers, not formulas.\n")
-		if singleSymbol {
-			sb.WriteString(fmt.Sprintf("- This strategy trades only `%s`; JSON symbol must match it exactly.\n", exampleSymbol))
-		} else {
-			sb.WriteString("- JSON symbols must exactly match current candidates or existing positions; keep `xyz:` on XYZ instruments, and do not add `xyz:` or `USDT` to core crypto symbols.\n")
-		}
-		sb.WriteString("\n")
-	}
-}
-
-// buildXYZStockCustomPrompt returns the canonical English directional stock
-// briefing the agent uses for single-symbol Hyperliquid USDC perpetuals on
-// the XYZ board. Symbol is inlined for LLM grounding so it never confuses the
-// trading instrument.
 func buildXYZStockCustomPrompt(symbol string) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("Trade ONLY the Hyperliquid USDC perpetual %s (US equity / xyz board).\n\n", symbol))
@@ -442,7 +234,7 @@ func buildXYZStockCustomPrompt(symbol string) string {
 // to put the actual trading symbol into the JSON example.
 func (e *StrategyEngine) singleSymbolInfo() (bool, string) {
 	coinSource := e.config.CoinSource
-	if (coinSource.SourceType == "static" || coinSource.SourceType == "vergex_signal") && len(coinSource.StaticCoins) == 1 {
+	if coinSource.SourceType == "static" && len(coinSource.StaticCoins) == 1 {
 		return true, strings.ToUpper(strings.TrimSpace(coinSource.StaticCoins[0]))
 	}
 	return false, ""
@@ -859,11 +651,6 @@ func (e *StrategyEngine) BuildUserPrompt(ctx *Context) string {
 				sb.WriteString(e.formatQuantData(quantData))
 			}
 		}
-		if ctx.VergexDataMap != nil {
-			if vergexData, hasVergex := ctx.VergexDataMap[coin.Symbol]; hasVergex {
-				sb.WriteString(e.formatVergexData(vergexData))
-			}
-		}
 		sb.WriteString("\n")
 	}
 	sb.WriteString("\n")
@@ -929,11 +716,6 @@ func (e *StrategyEngine) formatPositionInfo(index int, pos PositionInfo, ctx *Co
 				sb.WriteString(e.formatQuantData(quantData))
 			}
 		}
-		if ctx.VergexDataMap != nil {
-			if vergexData, hasVergex := ctx.VergexDataMap[pos.Symbol]; hasVergex {
-				sb.WriteString(e.formatVergexData(vergexData))
-			}
-		}
 		sb.WriteString("\n")
 	}
 
@@ -992,8 +774,6 @@ func (e *StrategyEngine) formatCoinSourceTag(sources []string) string {
 			return " (Hyperliquid All)"
 		case "hyper_main":
 			return " (Hyperliquid Top20)"
-		case "vergex_signal":
-			return " (Vergex Signal)"
 		}
 		if strings.HasPrefix(sources[0], "hyper_rank") {
 			return " (Hyperliquid Dynamic Rank)"
@@ -1001,20 +781,6 @@ func (e *StrategyEngine) formatCoinSourceTag(sources []string) string {
 	}
 	return ""
 }
-
-func (e *StrategyEngine) formatVergexData(data *vergex.MarketAnalysis) string {
-	if data == nil {
-		return ""
-	}
-	var sb strings.Builder
-	sb.WriteString("\nVergex Claw402 Signals:\n")
-	sb.WriteString(vergex.FormatAnalysisForAI(data))
-	return sb.String()
-}
-
-// ============================================================================
-// Market Data Formatting
-// ============================================================================
 
 func (e *StrategyEngine) formatMarketData(data *market.Data) string {
 	var sb strings.Builder
