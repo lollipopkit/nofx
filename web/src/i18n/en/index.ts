@@ -500,7 +500,7 @@ const en = {
     forgotPassword: 'Forgot password?',
     forgotAccount: 'Forgot account?',
     forgotAccountConfirm:
-      '⚠️ This will permanently delete EVERYTHING: users, traders, strategies, AI model API keys, exchange API keys, and your CLAW402 wallet. Export anything you need to keep (especially wallet private keys) BEFORE continuing. Re-registration will NOT restore them. Continue?',
+      '⚠️ This will permanently delete EVERYTHING: users, traders, strategies, AI model API keys, and exchange API keys. Export anything you need to keep (especially wallet private keys) BEFORE continuing. Re-registration will NOT restore them. Continue?',
     forgotAccountSuccess:
       'Account reset successful! You can now register a new account.',
     rememberMe: 'Remember me',
@@ -1211,32 +1211,14 @@ const en = {
       selectModel: 'Select Model',
       configure: 'Configure',
       configureApi: 'Configure API',
-      configureWallet: 'Configure Wallet',
       chooseProvider: 'Choose Your AI Provider',
-      claw402EntryDesc:
-        'Use your own API key for DeepSeek, OpenAI, Google, or any OpenAI-compatible endpoint.',
       otherApiEntry: 'Other API Providers',
       otherApiEntryDesc:
         'Use your own API key for OpenAI, Claude, Gemini, DeepSeek, and more.',
-      payPerCall: 'Bring your own API key · All major AI models',
       recommended: 'Best',
-      allModelsClaw: 'Supports all major AI models with your own API keys',
       selectAiModel: 'Choose AI Model',
       allModelsUnified:
         'Configure any supported model. Switch anytime after setup.',
-      setupWallet: 'Setup Wallet',
-      walletInfo: 'Claw402 uses USDC on Base chain. You need an EVM wallet.',
-      exportKey: 'Export private key from MetaMask, Rabby, etc.',
-      dedicatedWallet:
-        'Recommended: create a dedicated wallet with a small USDC balance',
-      walletPrivateKey: 'Wallet Private Key (Base Chain EVM)',
-      privateKeyNote:
-        'Private key is only used locally for signing. Never uploaded. No ETH or gas needed.',
-      howToFundUsdc: 'How to Fund USDC',
-      fundStep1:
-        'Withdraw USDC from exchange (Binance/OKX/Coinbase) to your wallet',
-      fundStep2: 'Select Base network (very low fees)',
-      fundStep3: '$5-10 USDC lasts a long time (~$0.003/call)',
       back: 'Back',
       startTrading: 'Start Trading',
       modelsConfigured: 'Models with gold badge are already configured',
@@ -1245,16 +1227,6 @@ const en = {
       walletPrivateKeyLabel: 'Wallet Private Key *',
       selectModelLabel: 'Select Model',
       validating: 'Validating...',
-      walletAddress: 'Wallet Address',
-      usdcBalance: 'Base USDC Balance',
-      claw402Connected: 'claw402 Connected',
-      claw402Unreachable: 'claw402 Unreachable',
-      depositUsdc: 'Deposit USDC to this address on Base chain',
-      invalidKeyPrefix: 'Please add 0x at the beginning',
-      invalidKeyLength: 'Should be 66 characters, currently',
-      invalidKeyChars: 'Contains invalid characters',
-      testConnection: 'Test Connection',
-      testingConnection: 'Testing...',
     },
 
     // ExchangeConfigModal

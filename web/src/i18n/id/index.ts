@@ -487,7 +487,7 @@ const id = {
     forgotPassword: 'Lupa kata sandi?',
     forgotAccount: 'Lupa akun?',
     forgotAccountConfirm:
-      '⚠️ Ini akan MENGHAPUS PERMANEN semua data: pengguna, trader, strategi, kunci API model AI, kunci API bursa, dan dompet CLAW402 Anda. Ekspor apa pun yang ingin Anda simpan (terutama kunci privat dompet) SEBELUM melanjutkan. Pendaftaran ulang TIDAK akan memulihkannya. Lanjutkan?',
+      '⚠️ Ini akan MENGHAPUS PERMANEN semua data: pengguna, trader, strategi, kunci API model AI, dan kunci API bursa. Ekspor apa pun yang ingin Anda simpan (terutama kunci privat dompet) SEBELUM melanjutkan. Pendaftaran ulang TIDAK akan memulihkannya. Lanjutkan?',
     forgotAccountSuccess:
       'Akun berhasil direset! Anda sekarang dapat mendaftar akun baru.',
     rememberMe: 'Ingat saya',
@@ -1104,33 +1104,14 @@ const id = {
       selectModel: 'Pilih Model',
       configure: 'Konfigurasi',
       configureApi: 'Konfigurasi API',
-      configureWallet: 'Konfigurasi Wallet',
       chooseProvider: 'Pilih Penyedia AI Anda',
-      claw402EntryDesc:
-        'Jalur default yang direkomendasikan. Gunakan Base USDC bayar per panggilan tanpa mengelola API key.',
       otherApiEntry: 'Penyedia API Lain',
       otherApiEntryDesc:
         'Gunakan API key Anda sendiri untuk OpenAI, Claude, Gemini, DeepSeek, dan lainnya.',
-      payPerCall: 'Bayar per panggilan USDC · Semua Model AI · Tanpa API Key',
       recommended: 'Terbaik',
-      allModelsClaw:
-        'Bayar per panggilan dengan USDC — mendukung semua model AI utama',
       selectAiModel: 'Pilih Model AI',
       allModelsUnified:
-        'Semua model terpadu via Claw402. Ganti kapan saja setelah setup.',
-      setupWallet: 'Setup Wallet',
-      walletInfo:
-        'Claw402 menggunakan USDC di Base chain. Anda memerlukan wallet EVM.',
-      exportKey: 'Ekspor private key dari MetaMask, Rabby, dll.',
-      dedicatedWallet: 'Disarankan: buat wallet khusus dengan saldo USDC kecil',
-      walletPrivateKey: 'Private Key Wallet (Base Chain EVM)',
-      privateKeyNote:
-        'Private key hanya digunakan untuk signing lokal. Tidak pernah diunggah. Tidak perlu ETH atau gas.',
-      howToFundUsdc: 'Cara Mengisi USDC',
-      fundStep1:
-        'Tarik USDC dari exchange (Binance/OKX/Coinbase) ke wallet Anda',
-      fundStep2: 'Pilih jaringan Base (biaya sangat rendah)',
-      fundStep3: '$5-10 USDC cukup untuk waktu lama (~$0.003/panggilan)',
+        'Konfigurasi model apa pun yang didukung. Ganti kapan saja setelah setup.',
       back: 'Kembali',
       startTrading: 'Mulai Trading',
       modelsConfigured: 'Model dengan lencana emas sudah dikonfigurasi',
@@ -1139,16 +1120,6 @@ const id = {
       walletPrivateKeyLabel: 'Private Key Wallet *',
       selectModelLabel: 'Pilih Model',
       validating: 'Memvalidasi...',
-      walletAddress: 'Alamat Wallet',
-      usdcBalance: 'Saldo Base USDC',
-      claw402Connected: 'claw402 Terhubung',
-      claw402Unreachable: 'claw402 Tidak Dapat Dijangkau',
-      depositUsdc: 'Deposit USDC ke alamat ini di Base chain',
-      invalidKeyPrefix: 'Tambahkan 0x di awal',
-      invalidKeyLength: 'Harus 66 karakter, saat ini',
-      invalidKeyChars: 'Mengandung karakter tidak valid',
-      testConnection: 'Tes Koneksi',
-      testingConnection: 'Menguji...',
     },
 
     exchangeConfig: {

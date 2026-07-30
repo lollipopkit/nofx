@@ -254,8 +254,8 @@ func normalizeCoinSourceType(value string) string {
 	case strings.Contains(compact, "hyperrank"):
 		return "hyper_rank"
 	case strings.Contains(compact, "vergex") || strings.Contains(compact, "claw402") || strings.Contains(compact, "dynamicranking") || strings.Contains(value, "dynamic board") || strings.Contains(value, "gainers board") || strings.Contains(value, "signal board"):
-		// Legacy label from the retired Vergex/Claw402 signal board; migrate
-		// saved strategies onto the current default source instead of a dead type.
+		// TODO(migration): 兼容已删除的 Vergex/Claw402 信号板遗留标签,把老策略
+		// 迁到当前默认来源。确认线上不再有此类 source_type 的策略行后删除本分支。
 		return "hyper_main"
 	case strings.Contains(compact, "hyperall"):
 		return "hyper_all"
@@ -1205,6 +1205,9 @@ func GetContextLimit(provider string) int {
 
 // GetContextLimitForClient returns context limit for a provider+model pair.
 // For claw402, the underlying model is inferred from the model name prefix.
+//
+// TODO(migration): claw402 provider 已下线,新配置不会再产生该值,仅为库中遗留
+// ai_models 行保留。确认无遗留行后删除该分支。
 func GetContextLimitForClient(provider, model string) int {
 	if provider == "claw402" {
 		switch {

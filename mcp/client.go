@@ -47,20 +47,18 @@ var (
 
 // TokenUsage represents token usage from AI API response
 type TokenUsage struct {
-	Provider         string // payment channel: "claw402" or native provider name
+	Provider         string
 	Model            string
 	PromptTokens     int
 	CompletionTokens int
 	TotalTokens      int
 }
 
-// Channel returns the payment channel category for telemetry.
-// Returns "claw402" or "native" based on the provider.
+// Channel returns the payment channel category for telemetry. Every remaining
+// provider is called with the user's own API key, so this is always "native";
+// it is kept as a field so the telemetry payload shape stays stable.
 func (u TokenUsage) Channel() string {
-	switch u.Provider {
-	default:
-		return "native"
-	}
+	return "native"
 }
 
 // Client AI API configuration

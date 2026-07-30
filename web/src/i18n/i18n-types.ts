@@ -1564,7 +1564,7 @@ type RootTranslation = {
 	 */
 	forgotAccount: string
 	/**
-	 * ⚠​️​ ​T​h​i​s​ ​w​i​l​l​ ​p​e​r​m​a​n​e​n​t​l​y​ ​d​e​l​e​t​e​ ​E​V​E​R​Y​T​H​I​N​G​:​ ​u​s​e​r​s​,​ ​t​r​a​d​e​r​s​,​ ​s​t​r​a​t​e​g​i​e​s​,​ ​A​I​ ​m​o​d​e​l​ ​A​P​I​ ​k​e​y​s​,​ ​e​x​c​h​a​n​g​e​ ​A​P​I​ ​k​e​y​s​,​ ​a​n​d​ ​y​o​u​r​ ​C​L​A​W​4​0​2​ ​w​a​l​l​e​t​.​ ​E​x​p​o​r​t​ ​a​n​y​t​h​i​n​g​ ​y​o​u​ ​n​e​e​d​ ​t​o​ ​k​e​e​p​ ​(​e​s​p​e​c​i​a​l​l​y​ ​w​a​l​l​e​t​ ​p​r​i​v​a​t​e​ ​k​e​y​s​)​ ​B​E​F​O​R​E​ ​c​o​n​t​i​n​u​i​n​g​.​ ​R​e​-​r​e​g​i​s​t​r​a​t​i​o​n​ ​w​i​l​l​ ​N​O​T​ ​r​e​s​t​o​r​e​ ​t​h​e​m​.​ ​C​o​n​t​i​n​u​e​?
+	 * ⚠​️​ ​T​h​i​s​ ​w​i​l​l​ ​p​e​r​m​a​n​e​n​t​l​y​ ​d​e​l​e​t​e​ ​E​V​E​R​Y​T​H​I​N​G​:​ ​u​s​e​r​s​,​ ​t​r​a​d​e​r​s​,​ ​s​t​r​a​t​e​g​i​e​s​,​ ​A​I​ ​m​o​d​e​l​ ​A​P​I​ ​k​e​y​s​,​ ​a​n​d​ ​e​x​c​h​a​n​g​e​ ​A​P​I​ ​k​e​y​s​.​ ​E​x​p​o​r​t​ ​a​n​y​t​h​i​n​g​ ​y​o​u​ ​n​e​e​d​ ​t​o​ ​k​e​e​p​ ​(​e​s​p​e​c​i​a​l​l​y​ ​w​a​l​l​e​t​ ​p​r​i​v​a​t​e​ ​k​e​y​s​)​ ​B​E​F​O​R​E​ ​c​o​n​t​i​n​u​i​n​g​.​ ​R​e​-​r​e​g​i​s​t​r​a​t​i​o​n​ ​w​i​l​l​ ​N​O​T​ ​r​e​s​t​o​r​e​ ​t​h​e​m​.​ ​C​o​n​t​i​n​u​e​?
 	 */
 	forgotAccountConfirm: string
 	/**
@@ -3460,17 +3460,9 @@ type RootTranslation = {
 		 */
 		configureApi: string
 		/**
-		 * C​o​n​f​i​g​u​r​e​ ​W​a​l​l​e​t
-		 */
-		configureWallet: string
-		/**
 		 * C​h​o​o​s​e​ ​Y​o​u​r​ ​A​I​ ​P​r​o​v​i​d​e​r
 		 */
 		chooseProvider: string
-		/**
-		 * U​s​e​ ​y​o​u​r​ ​o​w​n​ ​A​P​I​ ​k​e​y​ ​f​o​r​ ​D​e​e​p​S​e​e​k​,​ ​O​p​e​n​A​I​,​ ​G​o​o​g​l​e​,​ ​o​r​ ​a​n​y​ ​O​p​e​n​A​I​-​c​o​m​p​a​t​i​b​l​e​ ​e​n​d​p​o​i​n​t​.
-		 */
-		claw402EntryDesc: string
 		/**
 		 * O​t​h​e​r​ ​A​P​I​ ​P​r​o​v​i​d​e​r​s
 		 */
@@ -3480,17 +3472,9 @@ type RootTranslation = {
 		 */
 		otherApiEntryDesc: string
 		/**
-		 * B​r​i​n​g​ ​y​o​u​r​ ​o​w​n​ ​A​P​I​ ​k​e​y​ ​·​ ​A​l​l​ ​m​a​j​o​r​ ​A​I​ ​m​o​d​e​l​s
-		 */
-		payPerCall: string
-		/**
 		 * B​e​s​t
 		 */
 		recommended: string
-		/**
-		 * S​u​p​p​o​r​t​s​ ​a​l​l​ ​m​a​j​o​r​ ​A​I​ ​m​o​d​e​l​s​ ​w​i​t​h​ ​y​o​u​r​ ​o​w​n​ ​A​P​I​ ​k​e​y​s
-		 */
-		allModelsClaw: string
 		/**
 		 * C​h​o​o​s​e​ ​A​I​ ​M​o​d​e​l
 		 */
@@ -3499,46 +3483,6 @@ type RootTranslation = {
 		 * C​o​n​f​i​g​u​r​e​ ​a​n​y​ ​s​u​p​p​o​r​t​e​d​ ​m​o​d​e​l​.​ ​S​w​i​t​c​h​ ​a​n​y​t​i​m​e​ ​a​f​t​e​r​ ​s​e​t​u​p​.
 		 */
 		allModelsUnified: string
-		/**
-		 * S​e​t​u​p​ ​W​a​l​l​e​t
-		 */
-		setupWallet: string
-		/**
-		 * C​l​a​w​4​0​2​ ​u​s​e​s​ ​U​S​D​C​ ​o​n​ ​B​a​s​e​ ​c​h​a​i​n​.​ ​Y​o​u​ ​n​e​e​d​ ​a​n​ ​E​V​M​ ​w​a​l​l​e​t​.
-		 */
-		walletInfo: string
-		/**
-		 * E​x​p​o​r​t​ ​p​r​i​v​a​t​e​ ​k​e​y​ ​f​r​o​m​ ​M​e​t​a​M​a​s​k​,​ ​R​a​b​b​y​,​ ​e​t​c​.
-		 */
-		exportKey: string
-		/**
-		 * R​e​c​o​m​m​e​n​d​e​d​:​ ​c​r​e​a​t​e​ ​a​ ​d​e​d​i​c​a​t​e​d​ ​w​a​l​l​e​t​ ​w​i​t​h​ ​a​ ​s​m​a​l​l​ ​U​S​D​C​ ​b​a​l​a​n​c​e
-		 */
-		dedicatedWallet: string
-		/**
-		 * W​a​l​l​e​t​ ​P​r​i​v​a​t​e​ ​K​e​y​ ​(​B​a​s​e​ ​C​h​a​i​n​ ​E​V​M​)
-		 */
-		walletPrivateKey: string
-		/**
-		 * P​r​i​v​a​t​e​ ​k​e​y​ ​i​s​ ​o​n​l​y​ ​u​s​e​d​ ​l​o​c​a​l​l​y​ ​f​o​r​ ​s​i​g​n​i​n​g​.​ ​N​e​v​e​r​ ​u​p​l​o​a​d​e​d​.​ ​N​o​ ​E​T​H​ ​o​r​ ​g​a​s​ ​n​e​e​d​e​d​.
-		 */
-		privateKeyNote: string
-		/**
-		 * H​o​w​ ​t​o​ ​F​u​n​d​ ​U​S​D​C
-		 */
-		howToFundUsdc: string
-		/**
-		 * W​i​t​h​d​r​a​w​ ​U​S​D​C​ ​f​r​o​m​ ​e​x​c​h​a​n​g​e​ ​(​B​i​n​a​n​c​e​/​O​K​X​/​C​o​i​n​b​a​s​e​)​ ​t​o​ ​y​o​u​r​ ​w​a​l​l​e​t
-		 */
-		fundStep1: string
-		/**
-		 * S​e​l​e​c​t​ ​B​a​s​e​ ​n​e​t​w​o​r​k​ ​(​v​e​r​y​ ​l​o​w​ ​f​e​e​s​)
-		 */
-		fundStep2: string
-		/**
-		 * $​5​-​1​0​ ​U​S​D​C​ ​l​a​s​t​s​ ​a​ ​l​o​n​g​ ​t​i​m​e​ ​(​~​$​0​.​0​0​3​/​c​a​l​l​)
-		 */
-		fundStep3: string
 		/**
 		 * B​a​c​k
 		 */
@@ -3571,46 +3515,6 @@ type RootTranslation = {
 		 * V​a​l​i​d​a​t​i​n​g​.​.​.
 		 */
 		validating: string
-		/**
-		 * W​a​l​l​e​t​ ​A​d​d​r​e​s​s
-		 */
-		walletAddress: string
-		/**
-		 * B​a​s​e​ ​U​S​D​C​ ​B​a​l​a​n​c​e
-		 */
-		usdcBalance: string
-		/**
-		 * c​l​a​w​4​0​2​ ​C​o​n​n​e​c​t​e​d
-		 */
-		claw402Connected: string
-		/**
-		 * c​l​a​w​4​0​2​ ​U​n​r​e​a​c​h​a​b​l​e
-		 */
-		claw402Unreachable: string
-		/**
-		 * D​e​p​o​s​i​t​ ​U​S​D​C​ ​t​o​ ​t​h​i​s​ ​a​d​d​r​e​s​s​ ​o​n​ ​B​a​s​e​ ​c​h​a​i​n
-		 */
-		depositUsdc: string
-		/**
-		 * P​l​e​a​s​e​ ​a​d​d​ ​0​x​ ​a​t​ ​t​h​e​ ​b​e​g​i​n​n​i​n​g
-		 */
-		invalidKeyPrefix: string
-		/**
-		 * S​h​o​u​l​d​ ​b​e​ ​6​6​ ​c​h​a​r​a​c​t​e​r​s​,​ ​c​u​r​r​e​n​t​l​y
-		 */
-		invalidKeyLength: string
-		/**
-		 * C​o​n​t​a​i​n​s​ ​i​n​v​a​l​i​d​ ​c​h​a​r​a​c​t​e​r​s
-		 */
-		invalidKeyChars: string
-		/**
-		 * T​e​s​t​ ​C​o​n​n​e​c​t​i​o​n
-		 */
-		testConnection: string
-		/**
-		 * T​e​s​t​i​n​g​.​.​.
-		 */
-		testingConnection: string
 	}
 	exchangeConfig: {
 		/**
@@ -5528,7 +5432,7 @@ export type TranslationFunctions = {
 	 */
 	forgotAccount: () => LocalizedString
 	/**
-	 * ⚠️ This will permanently delete EVERYTHING: users, traders, strategies, AI model API keys, exchange API keys, and your CLAW402 wallet. Export anything you need to keep (especially wallet private keys) BEFORE continuing. Re-registration will NOT restore them. Continue?
+	 * ⚠️ This will permanently delete EVERYTHING: users, traders, strategies, AI model API keys, and exchange API keys. Export anything you need to keep (especially wallet private keys) BEFORE continuing. Re-registration will NOT restore them. Continue?
 	 */
 	forgotAccountConfirm: () => LocalizedString
 	/**
@@ -7409,17 +7313,9 @@ export type TranslationFunctions = {
 		 */
 		configureApi: () => LocalizedString
 		/**
-		 * Configure Wallet
-		 */
-		configureWallet: () => LocalizedString
-		/**
 		 * Choose Your AI Provider
 		 */
 		chooseProvider: () => LocalizedString
-		/**
-		 * Use your own API key for DeepSeek, OpenAI, Google, or any OpenAI-compatible endpoint.
-		 */
-		claw402EntryDesc: () => LocalizedString
 		/**
 		 * Other API Providers
 		 */
@@ -7429,17 +7325,9 @@ export type TranslationFunctions = {
 		 */
 		otherApiEntryDesc: () => LocalizedString
 		/**
-		 * Bring your own API key · All major AI models
-		 */
-		payPerCall: () => LocalizedString
-		/**
 		 * Best
 		 */
 		recommended: () => LocalizedString
-		/**
-		 * Supports all major AI models with your own API keys
-		 */
-		allModelsClaw: () => LocalizedString
 		/**
 		 * Choose AI Model
 		 */
@@ -7448,46 +7336,6 @@ export type TranslationFunctions = {
 		 * Configure any supported model. Switch anytime after setup.
 		 */
 		allModelsUnified: () => LocalizedString
-		/**
-		 * Setup Wallet
-		 */
-		setupWallet: () => LocalizedString
-		/**
-		 * Claw402 uses USDC on Base chain. You need an EVM wallet.
-		 */
-		walletInfo: () => LocalizedString
-		/**
-		 * Export private key from MetaMask, Rabby, etc.
-		 */
-		exportKey: () => LocalizedString
-		/**
-		 * Recommended: create a dedicated wallet with a small USDC balance
-		 */
-		dedicatedWallet: () => LocalizedString
-		/**
-		 * Wallet Private Key (Base Chain EVM)
-		 */
-		walletPrivateKey: () => LocalizedString
-		/**
-		 * Private key is only used locally for signing. Never uploaded. No ETH or gas needed.
-		 */
-		privateKeyNote: () => LocalizedString
-		/**
-		 * How to Fund USDC
-		 */
-		howToFundUsdc: () => LocalizedString
-		/**
-		 * Withdraw USDC from exchange (Binance/OKX/Coinbase) to your wallet
-		 */
-		fundStep1: () => LocalizedString
-		/**
-		 * Select Base network (very low fees)
-		 */
-		fundStep2: () => LocalizedString
-		/**
-		 * $5-10 USDC lasts a long time (~$0.003/call)
-		 */
-		fundStep3: () => LocalizedString
 		/**
 		 * Back
 		 */
@@ -7520,46 +7368,6 @@ export type TranslationFunctions = {
 		 * Validating...
 		 */
 		validating: () => LocalizedString
-		/**
-		 * Wallet Address
-		 */
-		walletAddress: () => LocalizedString
-		/**
-		 * Base USDC Balance
-		 */
-		usdcBalance: () => LocalizedString
-		/**
-		 * claw402 Connected
-		 */
-		claw402Connected: () => LocalizedString
-		/**
-		 * claw402 Unreachable
-		 */
-		claw402Unreachable: () => LocalizedString
-		/**
-		 * Deposit USDC to this address on Base chain
-		 */
-		depositUsdc: () => LocalizedString
-		/**
-		 * Please add 0x at the beginning
-		 */
-		invalidKeyPrefix: () => LocalizedString
-		/**
-		 * Should be 66 characters, currently
-		 */
-		invalidKeyLength: () => LocalizedString
-		/**
-		 * Contains invalid characters
-		 */
-		invalidKeyChars: () => LocalizedString
-		/**
-		 * Test Connection
-		 */
-		testConnection: () => LocalizedString
-		/**
-		 * Testing...
-		 */
-		testingConnection: () => LocalizedString
 	}
 	exchangeConfig: {
 		/**

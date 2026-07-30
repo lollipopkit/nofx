@@ -41,16 +41,7 @@ function modelHasCredential(model: AIModel) {
 }
 
 function pickTradingModel(models: AIModel[]) {
-  return (
-    models.find(
-      (model) =>
-        model.provider === 'claw402' &&
-        model.enabled &&
-        modelHasCredential(model)
-    ) ||
-    models.find((model) => model.enabled && modelHasCredential(model)) ||
-    null
-  )
+  return models.find((model) => model.enabled && modelHasCredential(model)) || null
 }
 
 function isHyperliquidExchange(exchange: Exchange) {

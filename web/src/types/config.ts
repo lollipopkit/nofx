@@ -7,8 +7,6 @@ export interface AIModel {
   apiKey?: string
   customApiUrl?: string
   customModelName?: string
-  walletAddress?: string
-  balanceUsdc?: string
 }
 
 export interface TelegramConfig {

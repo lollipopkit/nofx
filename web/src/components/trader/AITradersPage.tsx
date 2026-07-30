@@ -624,20 +624,6 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
     setShowExchangeModal(true)
   }
 
-  const handleOpenClaw402Config = () => {
-    const configuredClaw402 = allModels?.find(
-      (model) => model.provider === 'claw402'
-    )
-    const supportedClaw402 = supportedModels?.find(
-      (model) => model.provider === 'claw402'
-    )
-    const modelId = configuredClaw402?.id || supportedClaw402?.id || 'claw402'
-
-    setEditingModel(configuredClaw402?.id || null)
-    setInitialModelId(modelId)
-    setShowModelModal(true)
-  }
-
   const handleOpenHyperliquidConfig = () => {
     const existingHyperliquid = allExchanges?.find(
       (exchange) =>
@@ -656,10 +642,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
     const setupTarget = searchParams.get('setup')
     if (!setupTarget) return
 
-    if (setupTarget === 'claw402') {
-      if (supportedModels.length === 0 && allModels.length === 0) return
-      handleOpenClaw402Config()
-    } else if (setupTarget === 'hyperliquid') {
+    if (setupTarget === 'hyperliquid') {
       handleOpenHyperliquidConfig()
     } else {
       return

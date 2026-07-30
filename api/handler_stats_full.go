@@ -41,6 +41,9 @@ func (s *Server) handleStatisticsFull(c *gin.Context) {
 	// generated IDs (which embed userID + "claw402"). Without this, a freshly
 	// relaunched Autopilot would report only the current incarnation's trades
 	// instead of its real lifetime history.
+	//
+	// TODO(migration): "claw402" 段只存在于已下线的 Autopilot 生成 ID 中,
+	// 待历史仓位数据清理后删除该 pattern。
 	userID := c.GetString("user_id")
 	traderIDs := []string{trader.GetID()}
 	var traderIDPatterns []string

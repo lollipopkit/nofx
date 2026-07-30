@@ -226,6 +226,9 @@ func (s *Server) handlePositionHistory(c *gin.Context) {
 		// deleted, its closed position records remained under the old generated ID.
 		// The generated Autopilot ID embeds userID + "claw402", so this safely
 		// restores same-user history continuity without joining deleted rows.
+		//
+		// TODO(migration): "claw402" 段只存在于已下线的 Autopilot 生成 ID 中,
+		// 待历史仓位数据清理后删除该 pattern。
 		traderIDPatterns = append(traderIDPatterns, "%_"+userID+"_claw402_%")
 	}
 
