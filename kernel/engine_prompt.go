@@ -46,13 +46,11 @@ func (e *StrategyEngine) BuildSystemPrompt(accountEquity float64, variant string
 
 	// 1b. Data availability & scope.
 	//
-	// Some fine-tuned models assume a Claw402/Vergex signal board, Signal Lab,
-	// and liquidation heatmap are always present, and default to "wait" whenever
-	// that stack is missing. Non-Vergex strategies (CEX venues like OKX, or a
-	// static/manual symbol list) intentionally do not provide that data, so we
-	// state the contract explicitly to stop the model from stalling on it.
+	// Some fine-tuned models assume an external signal board / ranking service
+	// is always present, and default to "wait" whenever that stack is missing.
+	// State the contract explicitly to stop the model from stalling on it.
 	sb.WriteString("# 📎 Available Data & Scope\n\n")
-	sb.WriteString("This strategy runs on the exchange and candidate list provided below. It does NOT use the Claw402/Vergex signal board, Signal Lab, or cost/liquidation heatmap — those inputs are intentionally absent and are NOT required here. Your available inputs are exactly what appears below: raw OHLCV candles, technical indicators (MACD, RSI, EMA), open interest, and funding rate for each candidate. Make your decision solely from these. Do NOT treat a missing signal board / Signal Lab / liquidation heatmap as an incomplete confirmation stack, and do NOT default to \"wait\" because of it — evaluate each setup on the candles and indicators you are given, and open a position when your confidence threshold and risk/reward are met.\n\n")
+	sb.WriteString("This strategy runs on the exchange and candidate list provided below. Your available inputs are exactly what appears below: raw OHLCV candles, technical indicators (MACD, RSI, EMA), open interest, and funding rate for each candidate. Make your decision solely from these. Do NOT treat the absence of an external signal board or ranking service as an incomplete confirmation stack, and do NOT default to \"wait\" because of it — evaluate each setup on the candles and indicators you are given, and open a position when your confidence threshold and risk/reward are met.\n\n")
 
 	// 2. Trading mode variant
 	writeModeVariant(&sb, variant, zh)

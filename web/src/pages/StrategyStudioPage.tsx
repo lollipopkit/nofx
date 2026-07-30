@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { pick } from '../i18n/translations'
+import { pick, t } from '../i18n/translations'
 import { useNavigate } from 'react-router-dom'
 import {
-  ArrowDownRight,
-  ArrowUpRight,
   Bot,
   Check,
   Loader2,
@@ -12,7 +10,6 @@ import {
   Save,
   Shield,
   Sparkles,
-  Target,
   Trash2,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
@@ -29,56 +26,15 @@ import type {
   StrategyConfig,
 } from '../types'
 import type { AIModel, Exchange } from '../types'
-import type {
-  MarketSymbol,
-  VergexHeatmapBin,
-  VergexHeatmapResponse,
-  VergexSignalDimension,
-  VergexSignalItem,
-  VergexSignalLabResponse,
-} from '../lib/api/data'
+import type { MarketSymbol } from '../lib/api/data'
 import { buildDashboardPath } from '../router/paths'
 
 const API_BASE = import.meta.env.VITE_API_BASE || ''
 
-type Scope =
-  | 'all'
-  | 'crypto'
-  | 'stock'
-  | 'commodity'
-  | 'index'
-  | 'forex'
-  | 'pre_ipo'
-type ListMode = 'claw402' | 'pool'
-
-const scopeOptions: Array<{ value: Scope; zh: string; en: string }> = [
-  { value: 'all', zh: 'All markets', en: 'All markets' },
-  { value: 'stock', zh: 'US Stocks', en: 'US Stocks' },
-  { value: 'crypto', zh: 'Crypto', en: 'Crypto' },
-  { value: 'commodity', zh: 'Commodities', en: 'Commodities' },
-  { value: 'index', zh: 'Indices', en: 'Indices' },
-  { value: 'forex', zh: 'FX', en: 'FX' },
-  { value: 'pre_ipo', zh: 'Pre-IPO', en: 'Pre-IPO' },
-]
-
-const categoryPriority: Record<string, number> = {
-  stock: 1,
-  crypto: 2,
-  commodity: 3,
-  index: 4,
-  forex: 5,
-  pre_ipo: 6,
-}
-
 const timeframeOptions = ['5m', '15m', '30m', '1h', '4h', '1d']
 const barCountOptions = [20, 30, 50]
 const topNOptions = [5, 6, 7, 8, 9, 10]
-const detailBandOptions = ['5', '10', '15', '20']
-const claw402BoardLimit = 30
 const confidenceOptions = [65, 75, 82]
-
-const text = (language: string, zh: string, en: string) =>
-  language === 'zh' ? zh : en
 
 function modelHasCredential(model: AIModel) {
   return Boolean(model.has_api_key || model.apiKey)
@@ -128,8 +84,10 @@ const profileOptions: Array<{
   value: Profile
   zh: string
   en: string
+  id: string
   zhNote: string
   enNote: string
+  idNote: string
   maxPositions: number
   leverage: number
   confidence: number
@@ -139,13 +97,16 @@ const profileOptions: Array<{
   margin: number
   promptZh: string
   promptEn: string
+  promptId: string
 }> = [
   {
     value: 'careful',
-    zh: 'Careful',
+    zh: '谨慎',
     en: 'Careful',
-    zhNote: 'Fewer trades, only aligned signals',
+    id: 'Hati-hati',
+    zhNote: '更少交易，只在信号一致时入场',
     enNote: 'Fewer trades, only aligned signals',
+    idNote: 'Lebih sedikit transaksi, hanya saat sinyal selaras',
     maxPositions: 1,
     leverage: 10,
     confidence: 82,
@@ -154,16 +115,20 @@ const profileOptions: Array<{
     bars: 30,
     margin: 1.0,
     promptZh:
-      'Careful mode: open only when the signal board direction, Signal Lab, cost/liquidation heatmap and raw candles agree; wait on conflicts.',
+      '谨慎模式：仅当趋势、动量与原始K线在多个周期上保持一致时才开仓；出现冲突时观望。',
     promptEn:
-      'Careful mode: open only when the signal board direction, Signal Lab, cost/liquidation heatmap and raw candles agree; wait on conflicts.',
+      'Careful mode: open only when trend, momentum and raw candles agree across timeframes; wait on conflicts.',
+    promptId:
+      'Mode hati-hati: buka posisi hanya saat tren, momentum, dan candle mentah selaras di berbagai timeframe; tunggu saat ada konflik.',
   },
   {
     value: 'balanced',
-    zh: 'Balanced',
+    zh: '均衡',
     en: 'Balanced',
-    zhNote: 'Recommended balance of opportunity and risk',
+    id: 'Seimbang',
+    zhNote: '机会与风险的推荐平衡',
     enNote: 'Recommended balance of opportunity and risk',
+    idNote: 'Keseimbangan rekomendasi antara peluang dan risiko',
     maxPositions: 2,
     leverage: 10,
     confidence: 75,
@@ -172,16 +137,20 @@ const profileOptions: Array<{
     bars: 30,
     margin: 1.0,
     promptZh:
-      'Balanced mode: prioritize top-ranked board symbols when Signal Lab agrees with raw candles; use the liquidation heatmap for stop and target zones.',
+      '均衡模式：当原始K线与指标一致时，优先选择成交量最高的候选币；止损止盈依据近期价格结构设置。',
     promptEn:
-      'Balanced mode: prioritize top-ranked board symbols when Signal Lab agrees with raw candles; use the liquidation heatmap for stop and target zones.',
+      'Balanced mode: prioritize the top-volume candidates when raw candles and indicators agree; size stops and targets off recent structure.',
+    promptId:
+      'Mode seimbang: prioritaskan kandidat dengan volume tertinggi saat candle mentah dan indikator selaras; tentukan stop dan target berdasarkan struktur harga terkini.',
   },
   {
     value: 'active',
-    zh: 'Active',
+    zh: '激进',
     en: 'Active',
-    zhNote: 'Faster trend capture with more positions',
+    id: 'Agresif',
+    zhNote: '更快捕捉趋势，持仓更多',
     enNote: 'Faster trend capture with more positions',
+    idNote: 'Menangkap tren lebih cepat dengan lebih banyak posisi',
     maxPositions: 3,
     leverage: 10,
     confidence: 68,
@@ -190,9 +159,11 @@ const profileOptions: Array<{
     bars: 50,
     margin: 1.0,
     promptZh:
-      'Active mode: follow strong board signals faster, but require Signal Lab confirmation, avoid crowded liquidation zones, and always set explicit stops.',
+      '激进模式：更快跟随强动量，但需要多项指标确认，并始终设置明确止损。',
     promptEn:
-      'Active mode: follow strong board signals faster, but require Signal Lab confirmation, avoid crowded liquidation zones, and always set explicit stops.',
+      'Active mode: follow strong momentum faster, but require multi-indicator confirmation and always set explicit stops.',
+    promptId:
+      'Mode agresif: ikuti momentum kuat lebih cepat, tetapi perlu konfirmasi multi-indikator dan selalu tetapkan stop yang jelas.',
   },
 ]
 
@@ -214,16 +185,17 @@ function defaultCoinSource(
   source?: Partial<CoinSourceConfig>
 ): CoinSourceConfig {
   const staticCoins = source?.static_coins || []
-  const minVergexLimit =
+  const minHyperMainLimit =
     staticCoins.length > 0 ? Math.min(staticCoins.length, 10) : 10
-  const vergexLimit = Math.min(
-    Math.max(source?.vergex_limit || minVergexLimit, minVergexLimit),
+  const hyperMainLimit = Math.min(
+    Math.max(source?.hyper_main_limit || minHyperMainLimit, minHyperMainLimit),
     10
   )
+  // Respect an explicit source_type (e.g. 'static' for CEX users); only
+  // default to the top-Hyperliquid-volume auto source when none was set.
+  const sourceType = source?.source_type || 'hyper_main'
   return {
-    // Respect an explicit source_type (e.g. 'static' for CEX users); only
-    // default to the vergex signal board when none was set.
-    source_type: source?.source_type || 'vergex_signal',
+    source_type: sourceType,
     static_coins: staticCoins,
     excluded_coins: [],
     use_ai500: false,
@@ -233,15 +205,11 @@ function defaultCoinSource(
     use_oi_low: false,
     oi_low_limit: 0,
     use_hyper_all: false,
-    use_hyper_main: false,
-    hyper_main_limit: 0,
+    use_hyper_main: sourceType === 'hyper_main',
+    hyper_main_limit: hyperMainLimit,
     hyper_rank_category: source?.hyper_rank_category || 'all',
     hyper_rank_direction: 'gainers',
     hyper_rank_limit: 0,
-    vergex_limit: vergexLimit,
-    vergex_market_type: source?.vergex_market_type || 'all',
-    vergex_chain: source?.vergex_chain || 'hyperliquid',
-    vergex_liq_band: source?.vergex_liq_band || '',
   }
 }
 
@@ -327,23 +295,6 @@ function normalizeSymbol(symbol: string) {
     .replace(/-USDC$/, '')
 }
 
-function signalMarketType(item: VergexSignalItem) {
-  return (
-    item.market_type || (item.category === 'crypto' ? 'core_perp' : 'hip3_perp')
-  )
-}
-
-function strategySymbolForSignal(item: VergexSignalItem) {
-  const symbol = normalizeSymbol(item.symbol)
-  return signalMarketType(item) === 'core_perp' ? symbol : `xyz:${symbol}`
-}
-
-function categoryLabel(category: string | undefined, language: string) {
-  const option = scopeOptions.find((item) => item.value === category)
-  if (!option) return category || 'TradeFi'
-  return text(language, option.zh, option.en)
-}
-
 function profileFromRisk(risk: RiskControlConfig | null | undefined): Profile {
   if (!risk) return 'balanced'
   if (risk.min_confidence >= 80 || risk.max_positions <= 1) return 'careful'
@@ -357,681 +308,6 @@ function formatChange(value?: number) {
   return `${sign}${value.toFixed(2)}%`
 }
 
-function signalBiasInfo(bias: string | undefined) {
-  const normalized = (bias || '').toLowerCase()
-  const bullish = ['bullish', 'long', 'buy', 'open_long'].includes(normalized)
-  const bearish = ['bearish', 'short', 'sell', 'open_short'].includes(
-    normalized
-  )
-  if (bullish) {
-    return {
-      label: 'Long Bias',
-      hint: 'Long bias',
-      classes: 'border-nofx-success/35 bg-nofx-success/10 text-nofx-success',
-      icon: ArrowUpRight,
-    }
-  }
-  if (bearish) {
-    return {
-      label: 'Short Bias',
-      hint: 'Short bias',
-      classes: 'border-nofx-danger/35 bg-nofx-danger/10 text-nofx-danger',
-      icon: ArrowDownRight,
-    }
-  }
-  return {
-    label: 'Neutral',
-    hint: 'Neutral bias',
-    classes: 'border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper text-nofx-text-muted',
-    icon: Target,
-  }
-}
-
-function formatSignalStrength(item: VergexSignalItem) {
-  const parts: string[] = []
-  if (typeof item.score === 'number' && Number.isFinite(item.score)) {
-    const sign = item.score > 0 ? '+' : ''
-    parts.push(`z ${sign}${item.score.toFixed(2)}`)
-  }
-  if (typeof item.confidence === 'number' && Number.isFinite(item.confidence)) {
-    const confidence =
-      item.confidence <= 1 ? item.confidence * 100 : item.confidence
-    if (confidence > 0) {
-      parts.push(`${confidence.toFixed(0)}% conf`)
-    }
-  }
-  return parts.join(' · ') || 'details ready'
-}
-
-function signalSortValue(item: VergexSignalItem) {
-  return categoryPriority[item.category || ''] || 99
-}
-
-function compareSignalItems(a: VergexSignalItem, b: VergexSignalItem) {
-  const categoryDelta = signalSortValue(a) - signalSortValue(b)
-  if (categoryDelta !== 0) return categoryDelta
-  return (
-    (a.rank || Number.MAX_SAFE_INTEGER) - (b.rank || Number.MAX_SAFE_INTEGER)
-  )
-}
-
-function sameSignalItem(a: VergexSignalItem | null, b: VergexSignalItem) {
-  if (!a) return false
-  return (
-    normalizeSymbol(a.symbol) === normalizeSymbol(b.symbol) &&
-    signalMarketType(a) === signalMarketType(b)
-  )
-}
-
-function clampPct(value: number) {
-  if (!Number.isFinite(value)) return 0
-  return Math.min(100, Math.max(0, value))
-}
-
-function formatMoney(value: number | undefined) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '-'
-  const sign = value < 0 ? '-' : ''
-  const abs = Math.abs(value)
-  if (abs >= 1_000_000_000)
-    return `${sign}$${(abs / 1_000_000_000).toFixed(2)}B`
-  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(2)}M`
-  if (abs >= 1_000) return `${sign}$${(abs / 1_000).toFixed(2)}K`
-  return `${sign}$${abs.toFixed(2)}`
-}
-
-function formatNumber(value: number | undefined, digits = 2) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '-'
-  return value.toFixed(digits)
-}
-
-function formatPrice(value: number | undefined) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '-'
-  return `$${value.toFixed(value >= 100 ? 2 : 4)}`
-}
-
-function formatSignedPct(value: number | undefined) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '-'
-  const sign = value > 0 ? '+' : ''
-  return `${sign}${value.toFixed(1)}%`
-}
-
-function metricPct(value: number | undefined) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '-'
-  const pct = Math.abs(value) <= 1 ? value * 100 : value
-  return `${pct.toFixed(1)}%`
-}
-
-function directionStyle(direction?: string) {
-  const normalized = (direction || '').toLowerCase()
-  if (normalized === 'bullish') {
-    return {
-      dot: 'bg-nofx-success',
-      text: 'text-nofx-success',
-      chip: 'border-nofx-success/25 bg-nofx-success/10 text-nofx-success',
-      bar: 'bg-nofx-success/70',
-    }
-  }
-  if (normalized === 'bearish') {
-    return {
-      dot: 'bg-nofx-danger',
-      text: 'text-nofx-danger',
-      chip: 'border-nofx-danger/25 bg-nofx-danger/10 text-nofx-danger',
-      bar: 'bg-nofx-danger/70',
-    }
-  }
-  return {
-    dot: 'bg-slate-400',
-    text: 'text-nofx-text-muted',
-    chip: 'border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper text-nofx-text-muted',
-    bar: 'bg-slate-500/70',
-  }
-}
-
-function SignalDimensionRow({ item }: { item: VergexSignalDimension }) {
-  const style = directionStyle(item.direction)
-  const percentile =
-    typeof item.percentile === 'number' && Number.isFinite(item.percentile)
-      ? clampPct(item.percentile)
-      : null
-  const chipLabel = [item.direction, item.strength].filter(Boolean).join(' · ')
-
-  return (
-    <div className="border-t border-[rgba(26,24,19,0.14)] px-3 py-3">
-      <div className="grid gap-3 md:grid-cols-[1fr_150px]">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`h-2 w-2 rounded-full ${style.dot}`} />
-            <span className="text-sm font-semibold text-nofx-text">
-              {item.label || item.key || 'Signal factor'}
-            </span>
-            {chipLabel ? (
-              <span
-                className={`rounded-md border px-2 py-0.5 text-[11px] ${style.chip}`}
-              >
-                {chipLabel}
-              </span>
-            ) : null}
-          </div>
-          <div className="mt-1 text-xs leading-5 text-nofx-text-muted">
-            {item.detail || item.what || 'No detail returned.'}
-          </div>
-        </div>
-        {percentile !== null ? (
-          <div className="flex items-center gap-2">
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-nofx-bg-deeper">
-              <div
-                className={`h-full rounded-full ${style.bar}`}
-                style={{ width: `${percentile}%` }}
-              />
-            </div>
-            <span className="w-10 text-right font-mono text-xs text-nofx-text-muted">
-              {percentile.toFixed(0)}
-            </span>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  )
-}
-
-function DetailMetricCard({
-  label,
-  value,
-  note,
-  tone = 'neutral',
-}: {
-  label: string
-  value: string
-  note?: string
-  tone?: 'neutral' | 'green' | 'red' | 'cyan' | 'gold'
-}) {
-  const toneClass =
-    tone === 'green'
-      ? 'text-nofx-success'
-      : tone === 'red'
-        ? 'text-nofx-danger'
-        : tone === 'cyan'
-          ? 'text-nofx-gold'
-          : tone === 'gold'
-            ? 'text-nofx-gold'
-            : 'text-nofx-text'
-
-  return (
-    <div className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-3">
-      <div className="text-xs text-nofx-text-muted">{label}</div>
-      <div className={`mt-2 font-mono text-lg ${toneClass}`}>{value}</div>
-      {note ? (
-        <div className="mt-2 text-xs leading-5 text-nofx-text-muted">
-          {note}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-function BandSelector({
-  activeBand,
-  loading,
-  onBandChange,
-}: {
-  activeBand: string
-  loading?: boolean
-  onBandChange?: (band: string) => void
-}) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {detailBandOptions.map((band) => (
-        <button
-          key={band}
-          type="button"
-          onClick={() => onBandChange?.(band)}
-          disabled={loading}
-          className={`rounded-lg border px-4 py-2 font-mono text-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${
-            activeBand === band
-              ? 'border-nofx-gold/60 bg-nofx-gold/12 text-nofx-gold'
-              : 'border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper text-nofx-text-muted hover:border-[rgba(26,24,19,0.24)] hover:text-nofx-text'
-          }`}
-        >
-          ±{band}%
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function SignalLabPanel({
-  lab,
-  activeBand,
-  loading,
-  onBandChange,
-}: {
-  lab: VergexSignalLabResponse | null
-  activeBand: string
-  loading?: boolean
-  onBandChange?: (band: string) => void
-}) {
-  const data = lab?.data
-  if (!data) {
-    return (
-      <div className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-4 text-sm text-nofx-text-muted">
-        Signal Lab has not loaded yet.
-      </div>
-    )
-  }
-
-  const bias = signalBiasInfo(data.bias)
-  const BiasIcon = bias.icon
-  const levels = data.levels || {}
-  const metrics = data.metrics || {}
-  const dimensions = data.dimensions || []
-
-  return (
-    <section className="overflow-hidden rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter shadow-lg">
-      <div className="border-b border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter px-5 py-4">
-        <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-start">
-          <div>
-            <div className="text-base font-semibold text-nofx-text">
-              Signal Lab
-              <span className="ml-3 text-sm font-normal text-nofx-text-muted">
-                full-book cost basis + node liquidation map · facts only
-              </span>
-            </div>
-            <div className="mt-4">
-              <BandSelector
-                activeBand={activeBand}
-                loading={loading}
-                onBandChange={onBandChange}
-              />
-            </div>
-          </div>
-          <div className="flex flex-col items-start gap-2 lg:items-end">
-            <div className="rounded-full bg-nofx-success/10 px-3 py-1 text-xs font-semibold text-nofx-success">
-              live
-            </div>
-            {data.confidence ? (
-              <div className="font-mono text-sm text-nofx-text-muted">
-                confidence {data.confidence}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </div>
-
-      <div className="px-5 py-5">
-        <div className="flex flex-wrap items-end gap-4">
-          <div
-            className={`text-4xl font-bold ${directionStyle(data.bias).text}`}
-          >
-            {bias.label}
-          </div>
-          {data.rank ? (
-            <div className="pb-1 font-mono text-base text-nofx-success">
-              market #{data.rank}/{data.universeSize || 30}
-            </div>
-          ) : null}
-          {typeof data.compositeZ === 'number' ? (
-            <div className="pb-1 font-mono text-base text-nofx-success">
-              z {data.compositeZ >= 0 ? '+' : ''}
-              {data.compositeZ.toFixed(2)}
-            </div>
-          ) : null}
-          <BiasIcon
-            className={`mb-1 h-6 w-6 ${directionStyle(data.bias).text}`}
-          />
-        </div>
-      </div>
-
-      {data.structureRead ? (
-        <div className="mx-5 rounded-md border-l-4 border-nofx-gold/35 bg-nofx-bg-deeper px-4 py-4 text-base leading-8 text-nofx-text">
-          {data.structureRead}
-        </div>
-      ) : null}
-
-      {dimensions.length > 0 ? (
-        <div className="pt-5">
-          <div className="px-5 pb-2 text-sm font-semibold text-nofx-text">
-            Factors
-            <span className="ml-2 text-sm font-normal text-nofx-text-muted">
-              bar = cross-market percentile
-            </span>
-          </div>
-          {dimensions.map((dimension, index) => (
-            <SignalDimensionRow
-              key={`${dimension.key || dimension.label || 'factor'}-${index}`}
-              item={dimension}
-            />
-          ))}
-        </div>
-      ) : null}
-
-      <div className="border-t border-[rgba(26,24,19,0.14)] p-5">
-        <div className="text-base font-semibold text-nofx-text">
-          Key levels price {formatPrice(levels.markPrice)}
-        </div>
-        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <DetailMetricCard
-            label="Fair-value magnet (POC)"
-            value={`${formatPrice(levels.poc)} (${formatSignedPct(levels.pocDistPct)})`}
-            note="Where the most cost is concentrated."
-            tone="neutral"
-          />
-          <DetailMetricCard
-            label="Strongest liq cluster"
-            value={`${formatPrice(levels.magnet)} (${formatSignedPct(levels.magnetDistPct)})`}
-            note="Largest forced-close cluster in the selected band."
-            tone="cyan"
-          />
-          <DetailMetricCard
-            label="Resistance above"
-            value={`${formatPrice(levels.resistance)} (${formatSignedPct(levels.resistanceDistPct)})`}
-            note="Trapped longs may sell to break even as price returns."
-            tone="red"
-          />
-          <DetailMetricCard
-            label="Support below"
-            value={`${formatPrice(levels.support)} (${formatSignedPct(levels.supportDistPct)})`}
-            note="Trapped shorts may cover as price falls back."
-            tone="green"
-          />
-        </div>
-
-        <div className="mt-6 text-base font-semibold text-nofx-text">
-          Structure metrics
-        </div>
-        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <DetailMetricCard
-            label="Squeeze fuel above"
-            value={formatMoney(metrics.shortLiqAbove)}
-            note="Short liquidation fuel above current price."
-            tone="green"
-          />
-          <DetailMetricCard
-            label="Flush fuel below"
-            value={formatMoney(metrics.longLiqBelow)}
-            note="Long liquidation fuel below current price."
-            tone="red"
-          />
-          <DetailMetricCard
-            label="Cascade vulnerability"
-            value={metricPct(metrics.cascadeVulnPct)}
-            note="Share of OI close to force-close."
-            tone="neutral"
-          />
-          <DetailMetricCard
-            label="Long book PnL"
-            value={formatMoney(metrics.longOverhangPnl)}
-            note={`avg ${metricPct(metrics.gLong)}`}
-            tone="green"
-          />
-          <DetailMetricCard
-            label="Short book PnL"
-            value={formatMoney(metrics.shortOverhangPnl)}
-            note={`avg ${metricPct(metrics.gShort)}`}
-            tone="red"
-          />
-          <DetailMetricCard
-            label="Top-10 concentration"
-            value={metricPct(metrics.top10Pct)}
-            note="Share held by the top 10 addresses."
-            tone="neutral"
-          />
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function binPrice(bin: VergexHeatmapBin) {
-  if (typeof bin.px === 'number') return bin.px
-  if (
-    typeof bin.bucketStartPrice === 'number' &&
-    typeof bin.bucketEndPrice === 'number'
-  ) {
-    return (bin.bucketStartPrice + bin.bucketEndPrice) / 2
-  }
-  return 0
-}
-
-function binValue(bin: VergexHeatmapBin) {
-  return (
-    Math.abs(bin.longCost || 0) +
-    Math.abs(bin.shortCost || 0) +
-    Math.abs(bin.longLiq || 0) +
-    Math.abs(bin.shortLiq || 0)
-  )
-}
-
-function sideBarWidth(value: number | undefined, maxValue: number) {
-  if (!value || !Number.isFinite(value) || maxValue <= 0) return '0%'
-  return `${Math.max(1.5, Math.min(46, (Math.abs(value) / maxValue) * 46))}%`
-}
-
-function ChartGridLines() {
-  return (
-    <div className="pointer-events-none absolute inset-y-0 left-[92px] right-0">
-      {[12.5, 25, 37.5, 50, 62.5, 75, 87.5].map((left) => (
-        <div
-          key={left}
-          className={`absolute top-0 h-full w-px ${
-            left === 50 ? 'bg-[rgba(26,24,19,0.24)]' : 'bg-nofx-bg-deeper'
-          }`}
-          style={{ left: `${left}%` }}
-        />
-      ))}
-    </div>
-  )
-}
-
-function HeatmapChartRow({
-  bin,
-  maxLeft,
-  maxRight,
-  markPrice,
-}: {
-  bin: VergexHeatmapBin
-  maxLeft: number
-  maxRight: number
-  markPrice?: number
-}) {
-  const price = binPrice(bin)
-  const isCurrent =
-    typeof markPrice === 'number' &&
-    typeof bin.bucketStartPrice === 'number' &&
-    typeof bin.bucketEndPrice === 'number' &&
-    markPrice >= bin.bucketStartPrice &&
-    markPrice <= bin.bucketEndPrice
-
-  return (
-    <div
-      className="relative z-10 grid grid-cols-[78px_minmax(0,1fr)] items-center gap-3"
-      title={[
-        `Price ${formatPrice(price)}`,
-        `Long cost ${formatMoney(bin.longCost)}`,
-        `Short cost ${formatMoney(bin.shortCost)}`,
-        `Long liquidation ${formatMoney(bin.longLiq)}`,
-        `Short liquidation ${formatMoney(bin.shortLiq)}`,
-      ].join(' · ')}
-    >
-      <div
-        className={`text-right font-mono text-xs ${
-          isCurrent ? 'text-nofx-gold' : 'text-nofx-text-muted'
-        }`}
-      >
-        {formatPrice(price)}
-      </div>
-      <div
-        className={`relative h-6 overflow-visible rounded-sm ${
-          isCurrent ? 'bg-nofx-gold/10' : 'bg-nofx-bg-lighter'
-        }`}
-      >
-        {isCurrent ? (
-          <>
-            <div className="absolute inset-x-0 top-1/2 h-px bg-nofx-gold" />
-            <div className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-nofx-gold px-2 py-1 font-mono text-xs font-bold text-nofx-bg">
-              Mark {formatPrice(markPrice)}
-            </div>
-          </>
-        ) : null}
-        <div
-          className="absolute right-1/2 top-[5px] h-2 rounded-l bg-nofx-danger/80"
-          style={{ width: sideBarWidth(bin.shortCost, maxLeft) }}
-        />
-        <div
-          className="absolute left-1/2 top-[5px] h-2 rounded-r bg-nofx-success/80"
-          style={{ width: sideBarWidth(bin.longCost, maxRight) }}
-        />
-        <div
-          className="absolute right-1/2 bottom-[5px] h-2 rounded-l bg-orange-400"
-          style={{ width: sideBarWidth(bin.longLiq, maxLeft) }}
-        />
-        <div
-          className="absolute left-1/2 bottom-[5px] h-2 rounded-r bg-nofx-gold"
-          style={{ width: sideBarWidth(bin.shortLiq, maxRight) }}
-        />
-      </div>
-    </div>
-  )
-}
-
-function CostLiquidationHeatmap({
-  heatmap,
-}: {
-  heatmap: VergexHeatmapResponse | null
-}) {
-  const data = heatmap?.data
-  const bins = (data?.bins || [])
-    .filter((bin) => binValue(bin) > 0)
-    .slice()
-    .sort((a, b) => binPrice(b) - binPrice(a))
-
-  if (!data || bins.length === 0) {
-    return (
-      <div className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-4 text-sm text-nofx-text-muted">
-        Cost/liquidation heatmap has not loaded yet.
-      </div>
-    )
-  }
-
-  const maxLeft = Math.max(
-    ...bins.map((bin) =>
-      Math.max(Math.abs(bin.shortCost || 0), Math.abs(bin.longLiq || 0))
-    ),
-    1
-  )
-  const maxRight = Math.max(
-    ...bins.map((bin) =>
-      Math.max(Math.abs(bin.longCost || 0), Math.abs(bin.shortLiq || 0))
-    ),
-    1
-  )
-  const longLiqTotal = bins.reduce((sum, bin) => sum + (bin.longLiq || 0), 0)
-  const shortLiqTotal = bins.reduce((sum, bin) => sum + (bin.shortLiq || 0), 0)
-  const includedCost = data.cost?.includedPositions || data.costAddrs || 0
-  const includedLiq = data.liqAddrs || 0
-
-  return (
-    <section className="overflow-hidden rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter shadow-lg">
-      <div className="border-b border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter px-5 py-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="text-base font-semibold text-nofx-text">
-              Cost / Liquidation Heatmap
-              <span className="ml-3 text-sm font-normal text-nofx-text-muted">
-                position cost distribution · liquidation clusters
-              </span>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-3 text-sm text-nofx-text-muted">
-              <span>{includedCost.toLocaleString()} cost positions</span>
-              <span>{includedLiq.toLocaleString()} liquidation prices</span>
-              <span>
-                mark{' '}
-                <span className="font-semibold text-nofx-text">
-                  {formatPrice(data.markPrice)}
-                </span>
-              </span>
-            </div>
-            {data.liquidation?.reason ? (
-              <div className="mt-2 text-sm text-nofx-gold">
-                Liquidation prices use latest snapshot; incremental trades can
-                lag.
-              </div>
-            ) : null}
-          </div>
-          <div className="rounded-full bg-nofx-success/10 px-3 py-1 text-xs font-semibold text-nofx-success">
-            live
-          </div>
-        </div>
-      </div>
-
-      <div className="px-5 py-5">
-        <div className="mb-4 flex flex-wrap justify-center gap-4 text-sm text-nofx-text-muted">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded bg-nofx-success/70" />
-            Long cost
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded bg-nofx-danger/70" />
-            Short cost
-          </span>
-          <span className="inline-flex items-center gap-1 text-orange-300">
-            <span className="h-3 w-3 rounded bg-orange-400" />
-            Long liquidation
-          </span>
-          <span className="inline-flex items-center gap-1 text-nofx-gold">
-            <span className="h-3 w-3 rounded bg-nofx-gold" />
-            Short liquidation
-          </span>
-        </div>
-
-        <div className="relative rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper px-4 py-5">
-          <ChartGridLines />
-          <div className="relative z-10 max-h-[720px] space-y-1 overflow-y-auto pr-2">
-            {bins.map((bin, index) => (
-              <HeatmapChartRow
-                key={`${binPrice(bin)}-${index}`}
-                bin={bin}
-                maxLeft={maxLeft}
-                maxRight={maxRight}
-                markPrice={data.markPrice}
-              />
-            ))}
-          </div>
-          <div className="relative z-10 mt-4 grid grid-cols-[78px_minmax(0,1fr)] items-center gap-3 text-xs text-nofx-text-muted">
-            <div />
-            <div className="grid grid-cols-5 font-mono">
-              <span>{formatMoney(maxLeft)}</span>
-              <span className="text-center">{formatMoney(maxLeft / 2)}</span>
-              <span className="text-center">$0</span>
-              <span className="text-center">{formatMoney(maxRight / 2)}</span>
-              <span className="text-right">{formatMoney(maxRight)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          <DetailMetricCard
-            label="Flush fuel below"
-            value={formatMoney(longLiqTotal)}
-            note="Long liquidations can force sell into downside breaks."
-            tone="red"
-          />
-          <DetailMetricCard
-            label="Squeeze fuel above"
-            value={formatMoney(shortLiqTotal)}
-            note="Short liquidations can force buy into upside breaks."
-            tone="cyan"
-          />
-          <DetailMetricCard
-            label="Bin step"
-            value={formatNumber(data.binStep, 4)}
-            note={`${bins.length} active price bins returned.`}
-            tone="neutral"
-          />
-        </div>
-      </div>
-    </section>
-  )
-}
 
 export function StrategyStudioPage() {
   const { token } = useAuth()
@@ -1045,24 +321,10 @@ export function StrategyStudioPage() {
     null
   )
   const [symbols, setSymbols] = useState<MarketSymbol[]>([])
-  const [signals, setSignals] = useState<VergexSignalItem[]>([])
-  const [detailSignal, setDetailSignal] = useState<VergexSignalItem | null>(
-    null
-  )
-  const [signalLab, setSignalLab] = useState<VergexSignalLabResponse | null>(
-    null
-  )
-  const [heatmap, setHeatmap] = useState<VergexHeatmapResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [symbolsLoading, setSymbolsLoading] = useState(false)
   const [symbolsError, setSymbolsError] = useState('')
-  const [signalsLoading, setSignalsLoading] = useState(false)
-  const [signalsError, setSignalsError] = useState('')
-  const [detailLoading, setDetailLoading] = useState(false)
-  const [detailError, setDetailError] = useState('')
-  const [detailLiqBand, setDetailLiqBand] = useState('15')
-  const [listMode, setListMode] = useState<ListMode>('claw402')
   const [hasChanges, setHasChanges] = useState(false)
 
   const aiConfig = editingConfig?.ai_config || null
@@ -1070,41 +332,15 @@ export function StrategyStudioPage() {
   const indicators = aiConfig?.indicators
   const risk = aiConfig?.risk_control
   const selectedSymbols = coinSource?.static_coins || []
-  const sourceType = coinSource?.source_type || 'vergex_signal'
-  const scope = 'all' as Scope
+  const sourceType = coinSource?.source_type || 'hyper_main'
   const activeProfile = profileFromRisk(risk)
-
-  const signalMap = useMemo(() => {
-    const map = new Map<string, VergexSignalItem>()
-    for (const item of signals) {
-      map.set(normalizeSymbol(item.symbol), item)
-    }
-    return map
-  }, [signals])
 
   const visibleSymbols = useMemo(() => {
     const tradefi = symbols.filter((item) => item.category !== 'crypto')
-    const scoped =
-      scope === 'all'
-        ? tradefi
-        : tradefi.filter((item) => item.category === scope)
-    return [...scoped].sort((a, b) => {
-      const aSignal = signalMap.get(normalizeSymbol(a.symbol))
-      const bSignal = signalMap.get(normalizeSymbol(b.symbol))
-      const aRank = aSignal?.rank || Number.MAX_SAFE_INTEGER
-      const bRank = bSignal?.rank || Number.MAX_SAFE_INTEGER
-      if (aRank !== bRank) return aRank - bRank
-      return (b.volume_24h || 0) - (a.volume_24h || 0)
-    })
-  }, [scope, signalMap, symbols])
-
-  const visibleSignalItems = useMemo(() => {
-    const scoped =
-      scope === 'all'
-        ? signals
-        : signals.filter((item) => item.category === scope)
-    return scoped.slice().sort(compareSignalItems)
-  }, [scope, signals])
+    return [...tradefi].sort(
+      (a, b) => (b.volume_24h || 0) - (a.volume_24h || 0)
+    )
+  }, [symbols])
 
   const selectedSet = useMemo(
     () => new Set(selectedSymbols.map(normalizeSymbol)),
@@ -1154,99 +390,10 @@ export function StrategyStudioPage() {
     }
   }, [])
 
-  const loadSignals = useCallback(async () => {
-    if (!token) return
-    setSignalsLoading(true)
-    setSignalsError('')
-    try {
-      const result = await api.getVergexSignalRanking(claw402BoardLimit)
-      setSignals(result.items || [])
-      setListMode('claw402')
-    } catch (err) {
-      setSignalsError(
-        err instanceof Error ? err.message : 'Signal board unavailable'
-      )
-    } finally {
-      setSignalsLoading(false)
-    }
-  }, [token])
-
-  const loadSignalDetail = useCallback(
-    async (item: VergexSignalItem, bandOverride?: string) => {
-      if (!token) return
-      const nextBand =
-        bandOverride || detailLiqBand || coinSource?.vergex_liq_band || '15'
-      const params = {
-        marketType: signalMarketType(item),
-        symbol: strategySymbolForSignal(item),
-        chain: 'mainnet',
-        liqBand: nextBand,
-      }
-
-      setDetailLiqBand(nextBand)
-      setDetailSignal(item)
-      setSignalLab(null)
-      setHeatmap(null)
-      setDetailError('')
-      setDetailLoading(true)
-
-      window.requestAnimationFrame(() => {
-        document
-          .getElementById('claw402-detail-panel')
-          ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      })
-
-      const [labResult, heatmapResult] = await Promise.allSettled([
-        api.getVergexSignalLab(params),
-        api.getVergexCostLiquidationHeatmap(params),
-      ])
-
-      const errors: string[] = []
-      if (labResult.status === 'fulfilled') {
-        setSignalLab(labResult.value)
-      } else {
-        errors.push(
-          `Signal Lab: ${
-            labResult.reason instanceof Error
-              ? labResult.reason.message
-              : 'unavailable'
-          }`
-        )
-      }
-
-      if (heatmapResult.status === 'fulfilled') {
-        setHeatmap(heatmapResult.value)
-      } else {
-        errors.push(
-          `Heatmap: ${
-            heatmapResult.reason instanceof Error
-              ? heatmapResult.reason.message
-              : 'unavailable'
-          }`
-        )
-      }
-
-      setDetailError(errors.join(' · '))
-      setDetailLoading(false)
-    },
-    [coinSource?.vergex_liq_band, detailLiqBand, token]
-  )
-
-  const selectDetailBand = useCallback(
-    (band: string) => {
-      setDetailLiqBand(band)
-      if (detailSignal) {
-        void loadSignalDetail(detailSignal, band)
-      }
-    },
-    [detailSignal, loadSignalDetail]
-  )
-
   useEffect(() => {
     void loadStrategies()
     void loadSymbols()
-    void loadSignals()
-  }, [loadStrategies, loadSymbols, loadSignals])
+  }, [loadStrategies, loadSymbols])
 
   const patchAI = (patch: Partial<AIStrategyConfig>) => {
     setEditingConfig((prev) => {
@@ -1307,8 +454,8 @@ export function StrategyStudioPage() {
           ...defaultConfig.ai_config?.coin_source,
           static_coins: [],
           hyper_rank_category: 'all',
-          vergex_limit: 10,
-          vergex_market_type: 'all',
+          source_type: 'hyper_main',
+          hyper_main_limit: 10,
         }),
         indicators: defaultIndicators({
           ...defaultConfig.ai_config?.indicators,
@@ -1331,20 +478,12 @@ export function StrategyStudioPage() {
           min_risk_reward_ratio: 3,
         }),
         custom_prompt:
-          'NOFX Autopilot reads the signal board each cycle, fetches Signal Lab and cost/liquidation structure for every candidate, confirms with raw OHLCV candles, then trades only when the full-size setup is justified.',
+          'NOFX Autopilot trades the top Hyperliquid pairs by 24h volume each cycle, confirming with raw OHLCV candles and technical indicators before opening a full-size position.',
         prompt_sections: undefined,
       }
       const created = await api.createStrategy({
-        name: text(
-          language,
-          'NOFX Auto Strategy',
-          'NOFX Auto Strategy'
-        ),
-        description: text(
-          language,
-          'The single built-in strategy: read the signal board, fetch per-symbol details, then trade with raw candles.',
-          'The single built-in strategy: read the signal board, fetch per-symbol details, then trade with raw candles.'
-        ),
+        name: 'NOFX Auto Strategy',
+        description: t('strategyStudio.createStrategyDesc', language),
         config: defaultConfig,
       })
       await loadStrategies(created.id)
@@ -1392,8 +531,8 @@ export function StrategyStudioPage() {
       notify.success(
         successMessage ||
           (activateAfter
-            ? text(language, 'Strategy saved and activated', 'Strategy saved and activated')
-            : text(language, 'Strategy saved', 'Strategy saved'))
+            ? t('strategyStudio.strategySavedAndActivated', language)
+            : t('strategyStudio.strategySaved', language))
       )
       await loadStrategies(selectedStrategy.id)
     } catch (err) {
@@ -1405,7 +544,7 @@ export function StrategyStudioPage() {
     }
   }
 
-  const buildUnifiedClaw402Config = (): StrategyConfig => {
+  const buildAutopilotConfig = (): StrategyConfig => {
     const base = simplifyConfig(editingConfig)
     base.language = language as 'zh' | 'en'
     base.ai_config = {
@@ -1414,9 +553,8 @@ export function StrategyStudioPage() {
         ...base.ai_config?.coin_source,
         static_coins: [],
         hyper_rank_category: 'all',
-        vergex_limit: 10,
-        vergex_market_type: 'all',
-        vergex_chain: 'hyperliquid',
+        source_type: 'hyper_main',
+        hyper_main_limit: 10,
       }),
       indicators: defaultIndicators({
         ...base.ai_config?.indicators,
@@ -1439,51 +577,18 @@ export function StrategyStudioPage() {
         min_risk_reward_ratio: 3,
       }),
       custom_prompt:
-        'Run NOFX Autopilot: use the signal-board ranking as the candidate universe, verify each candidate with Signal Lab and cost/liquidation structure, confirm timing with raw OHLCV candles, and only open full-size 10x positions when the setup is strong enough.',
+        'Run NOFX Autopilot: use the top Hyperliquid pairs by 24h volume as the candidate universe, confirm timing with raw OHLCV candles and technical indicators, and only open full-size 10x positions when the setup is strong enough.',
       prompt_sections: undefined,
     }
     return base
   }
 
   const resolveOneClickModel = async () => {
-    let models = await api.getModelConfigs()
-    let model = pickTradingModel(models)
-    if (model) return model
-
-    const onboarding = await api.prepareBeginnerOnboarding()
-    models = await api.getModelConfigs()
-    model =
-      models.find(
-        (item) =>
-          item.id === onboarding.configured_model_id &&
-          item.enabled &&
-          modelHasCredential(item)
-      ) || pickTradingModel(models)
-
-    if (!model && onboarding.configured_model_id && onboarding.private_key) {
-      await api.updateModelConfigs({
-        models: {
-          [onboarding.configured_model_id]: {
-            enabled: true,
-            api_key: onboarding.private_key,
-            custom_api_url: '',
-            custom_model_name: onboarding.default_model,
-          },
-        },
-      })
-      models = await api.getModelConfigs()
-      model =
-        models.find(
-          (item) =>
-            item.id === onboarding.configured_model_id &&
-            item.enabled &&
-            modelHasCredential(item)
-        ) || pickTradingModel(models)
-    }
-
+    const models = await api.getModelConfigs()
+    const model = pickTradingModel(models)
     if (!model) {
       throw new Error(
-        'No enabled AI model is ready. Create or fund the Claw402 wallet first.'
+        'No enabled AI model is ready. Add and enable an AI model in Settings first.'
       )
     }
 
@@ -1525,9 +630,9 @@ export function StrategyStudioPage() {
     )
   }
 
-  const startUnifiedClaw402Agent = async () => {
+  const startAutopilotAgent = async () => {
     if (!selectedStrategy) return
-    const config = buildUnifiedClaw402Config()
+    const config = buildAutopilotConfig()
     const traderName = 'NOFX Autopilot'
 
     setSaving(true)
@@ -1539,7 +644,7 @@ export function StrategyStudioPage() {
         name: selectedStrategy.name,
         description:
           selectedStrategy.description ||
-          'Autonomous market selection powered by the signal board, liquidation structure, and raw candles.',
+          'Autonomous market selection powered by top-volume Hyperliquid pairs and raw candles.',
         config,
       })
       await api.activateStrategy(selectedStrategy.id)
@@ -1591,7 +696,7 @@ export function StrategyStudioPage() {
     if (!selectedStrategy) return
     try {
       await api.activateStrategy(selectedStrategy.id)
-      notify.success(text(language, 'Strategy activated', 'Strategy activated'))
+      notify.success(t('strategyStudio.strategyActivated', language))
       await loadStrategies(selectedStrategy.id)
     } catch (err) {
       notify.error(
@@ -1603,17 +708,17 @@ export function StrategyStudioPage() {
   const deleteStrategy = async () => {
     if (!selectedStrategy || selectedStrategy.is_active) return
     const ok = await confirmToast(
-      text(language, 'Delete this strategy?', 'Delete this strategy?'),
+      t('strategyStudio.confirmDeleteStrategy', language),
       {
-        title: text(language, 'Confirm delete', 'Confirm delete'),
-        okText: text(language, 'Delete', 'Delete'),
-        cancelText: text(language, 'Cancel', 'Cancel'),
+        title: t('strategyStudio.confirmDelete', language),
+        okText: t('strategyStudio.delete', language),
+        cancelText: t('strategyStudio.cancel', language),
       }
     )
     if (!ok) return
     try {
       await api.deleteStrategy(selectedStrategy.id)
-      notify.success(text(language, 'Strategy deleted', 'Strategy deleted'))
+      notify.success(t('strategyStudio.strategyDeleted', language))
       await loadStrategies()
     } catch (err) {
       notify.error(
@@ -1630,19 +735,10 @@ export function StrategyStudioPage() {
     const nextLimit =
       next.length > 0
         ? Math.min(next.length, 10)
-        : Math.min(Math.max(coinSource?.vergex_limit || 5, 5), 10)
+        : Math.min(Math.max(coinSource?.hyper_main_limit || 5, 5), 10)
     patchCoinSource({
       static_coins: next,
-      vergex_limit: nextLimit,
-      vergex_market_type: 'all',
-    })
-  }
-
-  const setScope = (nextScope: Scope) => {
-    patchCoinSource({
-      hyper_rank_category: nextScope,
-      static_coins: [],
-      vergex_market_type: 'all',
+      hyper_main_limit: nextLimit,
     })
   }
 
@@ -1686,7 +782,7 @@ export function StrategyStudioPage() {
           ...currentAI,
           coin_source: defaultCoinSource({
             ...currentAI.coin_source,
-            vergex_limit: profile.topN,
+            hyper_main_limit: profile.topN,
           }),
           indicators: defaultIndicators({
             ...currentAI.indicators,
@@ -1705,7 +801,7 @@ export function StrategyStudioPage() {
             max_margin_usage: profile.margin,
             min_confidence: profile.confidence,
           }),
-          custom_prompt: text(language, profile.promptZh, profile.promptEn),
+          custom_prompt: pick(language, profile.promptZh, profile.promptEn, profile.promptId),
           prompt_sections: undefined,
         },
       }
@@ -1727,19 +823,15 @@ export function StrategyStudioPage() {
         <div className="flex items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-semibold text-nofx-text">
-              {text(language, 'NOFX Autopilot', 'NOFX Autopilot')}
+              {t('strategyStudio.title', language)}
             </h1>
             <p className="mt-1 text-sm text-nofx-text-muted">
-              {text(
-                language,
-                'Autonomous market selection powered by the signal board, liquidation structure, and raw candles.',
-                'Autonomous market selection powered by the signal board, liquidation structure, and raw candles.'
-              )}
+              {t('strategyStudio.subtitle', language)}
             </p>
           </div>
           <button
             type="button"
-            onClick={startUnifiedClaw402Agent}
+            onClick={startAutopilotAgent}
             disabled={saving || !selectedStrategy}
             className="inline-flex items-center gap-2 rounded-lg bg-nofx-gold px-4 py-2 text-sm font-semibold text-nofx-bg hover:bg-nofx-gold-highlight"
           >
@@ -1748,7 +840,7 @@ export function StrategyStudioPage() {
             ) : (
               <Bot className="h-4 w-4" />
             )}
-            {text(language, 'Launch Autopilot', 'Launch Autopilot')}
+            {t('strategyStudio.launchAutopilot', language)}
           </button>
         </div>
       </div>
@@ -1756,7 +848,7 @@ export function StrategyStudioPage() {
       <div className="grid min-h-[calc(100vh-137px)] grid-cols-1 md:grid-cols-[260px_1fr]">
         <aside className="border-r border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-3">
           <div className="mb-2 px-2 text-xs font-medium uppercase tracking-wide text-nofx-text-muted">
-            {text(language, 'My strategies', 'My strategies')}
+            {t('strategyStudio.myStrategies', language)}
           </div>
           <div className="space-y-2">
             {strategies.map((strategy) => (
@@ -1780,7 +872,7 @@ export function StrategyStudioPage() {
                   </span>
                   {strategy.is_active ? (
                     <span className="rounded bg-nofx-success/15 px-1.5 py-0.5 text-[10px] text-nofx-success">
-                      {text(language, 'Active', 'Active')}
+                      {t('strategyStudio.active', language)}
                     </span>
                   ) : null}
                 </div>
@@ -1820,16 +912,12 @@ export function StrategyStudioPage() {
                         })
                         setHasChanges(true)
                       }}
-                      placeholder={text(
-                        language,
-                        'One-line strategy note',
-                        'One-line strategy note'
-                      )}
+                      placeholder={t('strategyStudio.oneLineStrategyNote', language)}
                       className="mt-1 w-full bg-transparent text-sm text-nofx-text-muted outline-none placeholder:text-nofx-text-muted/50"
                     />
                     {hasChanges ? (
                       <div className="mt-2 text-xs text-nofx-gold">
-                        {text(language, 'Unsaved changes', 'Unsaved changes')}
+                        {t('strategyStudio.unsavedChanges', language)}
                       </div>
                     ) : null}
                   </div>
@@ -1845,7 +933,7 @@ export function StrategyStudioPage() {
                       ) : (
                         <Check className="h-4 w-4" />
                       )}
-                      {text(language, 'Save and use', 'Save and use')}
+                      {t('strategyStudio.saveAndUse', language)}
                     </button>
                     <button
                       type="button"
@@ -1858,7 +946,7 @@ export function StrategyStudioPage() {
                       ) : (
                         <Save className="h-4 w-4" />
                       )}
-                      {text(language, 'Save', 'Save')}
+                      {t('strategyStudio.save', language)}
                     </button>
                     {!selectedStrategy.is_active ? (
                       <button
@@ -1867,7 +955,7 @@ export function StrategyStudioPage() {
                         className="inline-flex items-center gap-2 rounded-lg border border-nofx-success/30 bg-nofx-success/10 px-3 py-2 text-sm text-nofx-success hover:bg-nofx-success/15"
                       >
                         <Check className="h-4 w-4" />
-                        {text(language, 'Activate only', 'Activate only')}
+                        {t('strategyStudio.activateOnly', language)}
                       </button>
                     ) : null}
                     {!selectedStrategy.is_active ? (
@@ -1877,7 +965,7 @@ export function StrategyStudioPage() {
                         className="inline-flex items-center gap-2 rounded-lg border border-nofx-danger/25 bg-nofx-danger/10 px-3 py-2 text-sm text-nofx-danger hover:bg-nofx-danger/15"
                       >
                         <Trash2 className="h-4 w-4" />
-                        {text(language, 'Delete', 'Delete')}
+                        {t('strategyStudio.delete', language)}
                       </button>
                     ) : null}
                   </div>
@@ -1887,19 +975,19 @@ export function StrategyStudioPage() {
               <section className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter p-4">
                 <div className="mb-4 rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-3">
                   <div className="text-xs font-semibold text-nofx-text">
-                    {pick(language, '候选币来源', 'Coin source', 'Sumber koin')}
+                    {t('strategyStudio.coinSource', language)}
                   </div>
                   <div className="mt-2 flex gap-2">
                     <button
                       type="button"
-                      onClick={() => patchCoinSource({ source_type: 'vergex_signal' })}
+                      onClick={() => patchCoinSource({ source_type: 'hyper_main' })}
                       className={`rounded-lg border px-3 py-1.5 text-xs transition ${
-                        sourceType === 'vergex_signal'
+                        sourceType === 'hyper_main'
                           ? 'border-nofx-gold bg-nofx-gold/10 text-nofx-gold'
                           : 'border-[rgba(26,24,19,0.14)] text-nofx-text-muted hover:text-nofx-text'
                       }`}
                     >
-                      {pick(language, '信号榜 (Vergex)', 'Signal Board (Vergex)', 'Papan Sinyal (Vergex)')}
+                      {t('strategyStudio.autoTopVolume', language)}
                     </button>
                     <button
                       type="button"
@@ -1910,7 +998,7 @@ export function StrategyStudioPage() {
                           : 'border-[rgba(26,24,19,0.14)] text-nofx-text-muted hover:text-nofx-text'
                       }`}
                     >
-                      {pick(language, '自选币种', 'Static symbols', 'Simbol statis')}
+                      {t('strategyStudio.staticSymbols', language)}
                     </button>
                   </div>
                   {sourceType === 'static' ? (
@@ -1931,297 +1019,71 @@ export function StrategyStudioPage() {
                         className="w-full rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter px-3 py-2 text-sm text-nofx-text placeholder-nofx-text-muted focus:outline-none focus:border-nofx-gold/60"
                       />
                       <div className="mt-1 text-xs text-nofx-text-muted">
-                        {pick(language, '逗号分隔;这些就是 AI 每轮的候选币。CEX(OKX / Binance 等)请用此项。', 'Comma-separated. These are the AI candidate coins each cycle. Use this for CEX (OKX / Binance).', 'Dipisahkan koma. Ini koin kandidat AI tiap siklus. Gunakan untuk CEX (OKX / Binance).')}
+                        {t('strategyStudio.staticSymbolsHint', language)}
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-2 text-xs text-nofx-text-muted">
-                      {pick(language, '信号榜依赖 Claw402 钱包 + Hyperliquid;OKX 等 CEX 请选“自选币种”。', 'Signal Board needs a Claw402 wallet + Hyperliquid; for CEX like OKX choose Static symbols.', 'Papan Sinyal butuh dompet Claw402 + Hyperliquid; untuk CEX seperti OKX pilih Simbol statis.')}
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <span className="text-xs text-nofx-text-muted">
+                        {t('strategyStudio.autoTopVolumeHint', language, {
+                          limit: coinSource.hyper_main_limit || 10,
+                        })}
+                      </span>
+                      <select
+                        value={coinSource.hyper_main_limit || 10}
+                        onChange={(event) =>
+                          patchCoinSource({
+                            hyper_main_limit: Math.max(Number(event.target.value), 5),
+                          })
+                        }
+                        className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg px-3 py-2 text-sm text-nofx-text"
+                      >
+                        {topNOptions.map((value) => (
+                          <option key={value} value={value}>
+                            Top {value}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   )}
                 </div>
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2 text-sm font-semibold text-nofx-text">
-                      <Sparkles className="h-4 w-4 text-nofx-gold" />
-                      Signal Board
-                    </div>
-                    <div className="mt-1 text-xs text-nofx-text-muted">
-                      Live signal ranking · Signal Lab · liquidation map
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (signals.length === 0) {
-                          void loadSignals()
-                        } else {
-                          setListMode('claw402')
-                        }
-                      }}
-                      disabled={signalsLoading}
-                      className={`hidden items-center gap-2 rounded-lg border px-3 py-2 text-xs disabled:opacity-50 ${
-                        listMode === 'claw402'
-                          ? 'border-nofx-gold bg-nofx-gold/10 text-nofx-gold'
-                          : 'border-[rgba(26,24,19,0.14)] text-nofx-text-muted hover:text-nofx-text'
-                      }`}
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      {signals.length === 0
-                        ? 'Load signal board'
-                        : 'Claw402 board'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setListMode('pool')}
-                      disabled={symbolsLoading}
-                      className={`hidden items-center gap-2 rounded-lg border px-3 py-2 text-xs disabled:opacity-50 ${
-                        listMode === 'pool'
-                          ? 'border-[rgba(26,24,19,0.24)] bg-nofx-bg-deeper text-nofx-text'
-                          : 'border-[rgba(26,24,19,0.14)] text-nofx-text-muted hover:text-nofx-text'
-                      }`}
-                    >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${symbolsLoading ? 'animate-spin' : ''}`}
-                      />
-                      Symbol pool
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void loadSignals()
-                      }}
-                      disabled={signalsLoading}
-                      className="inline-flex items-center gap-2 rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper px-3 py-2 text-xs text-nofx-text-muted hover:text-nofx-text disabled:opacity-50"
-                    >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${signalsLoading ? 'animate-spin' : ''}`}
-                      />
-                      Refresh
-                    </button>
-                    {selectedSymbols.length > 0 ? (
+
+                {sourceType === 'static' ? (
+                  <>
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2 text-sm font-semibold text-nofx-text">
+                          <Sparkles className="h-4 w-4 text-nofx-gold" />
+                          {t('strategyStudio.symbolPool', language)}
+                        </div>
+                        <div className="mt-1 text-xs text-nofx-text-muted">
+                          {t('strategyStudio.symbolPoolHint', language)}
+                        </div>
+                      </div>
                       <button
                         type="button"
-                        onClick={() =>
-                          patchCoinSource({
-                            static_coins: [],
-                            vergex_market_type: 'all',
-                          })
-                        }
-                        className="hidden rounded-lg border border-[rgba(26,24,19,0.14)] px-3 py-2 text-xs text-nofx-text-muted hover:text-nofx-text"
+                        onClick={() => {
+                          void loadSymbols()
+                        }}
+                        disabled={symbolsLoading}
+                        className="inline-flex items-center gap-2 rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper px-3 py-2 text-xs text-nofx-text-muted hover:text-nofx-text disabled:opacity-50"
                       >
-                        Clear selected
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${symbolsLoading ? 'animate-spin' : ''}`}
+                        />
+                        {t('strategyStudio.refresh', language)}
                       </button>
+                    </div>
+
+                    {symbolsError ? (
+                      <div className="mb-4 rounded-lg border border-nofx-gold/20 bg-nofx-gold/10 px-3 py-2 text-xs text-nofx-gold">
+                        {symbolsError}
+                      </div>
                     ) : null}
-                  </div>
-                </div>
 
-                <div className="hidden mb-4 flex-wrap gap-2">
-                  {scopeOptions.map((option) => {
-                    const signalCount =
-                      option.value === 'all'
-                        ? signals.length
-                        : signals.filter(
-                            (item) => item.category === option.value
-                          ).length
-                    const poolCount =
-                      option.value === 'all'
-                        ? symbols.filter((item) => item.category !== 'crypto')
-                            .length
-                        : symbols.filter(
-                            (item) => item.category === option.value
-                          ).length
-                    const count =
-                      listMode === 'claw402' ? signalCount : poolCount
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => setScope(option.value)}
-                        className={`rounded-lg border px-3 py-2 text-xs transition ${
-                          scope === option.value
-                            ? 'border-nofx-gold bg-nofx-gold/10 text-nofx-gold'
-                            : 'border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper text-nofx-text-muted hover:text-nofx-text'
-                        }`}
-                      >
-                        {option.en}
-                        {count > 0 ? (
-                          <span className="ml-2 opacity-70">{count}</span>
-                        ) : null}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                <div className="hidden mb-4 gap-3 md:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      patchCoinSource({
-                        static_coins: [],
-                        vergex_market_type: 'all',
-                      })
-                      setListMode('claw402')
-                      if (signals.length === 0) {
-                        void loadSignals()
-                      }
-                    }}
-                    className={`rounded-lg border p-4 text-left transition ${
-                      selectedSymbols.length === 0
-                        ? 'border-nofx-success bg-nofx-success/10'
-                        : 'border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper hover:border-[rgba(26,24,19,0.24)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="text-sm font-semibold text-nofx-text">
-                        Follow Claw402.ai board dynamically
-                      </div>
-                      {selectedSymbols.length === 0 ? (
-                        <Check className="h-4 w-4 text-nofx-success" />
-                      ) : null}
-                    </div>
-                    <div className="mt-2 text-xs text-nofx-text-muted">
-                      At runtime, trade the current range Top{' '}
-                      {coinSource.vergex_limit || 5}; the board refreshes each
-                      cycle.
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setListMode('claw402')
-                      if (signals.length === 0) {
-                        void loadSignals()
-                      }
-                    }}
-                    className={`rounded-lg border p-4 text-left transition ${
-                      selectedSymbols.length > 0
-                        ? 'border-nofx-gold bg-nofx-gold/10'
-                        : 'border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper hover:border-[rgba(26,24,19,0.24)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="text-sm font-semibold text-nofx-text">
-                        Pinned universe
-                      </div>
-                      {selectedSymbols.length > 0 ? (
-                        <Check className="h-4 w-4 text-nofx-gold" />
-                      ) : null}
-                    </div>
-                    <div className="mt-2 text-xs text-nofx-text-muted">
-                      {selectedSymbols.length > 0
-                        ? `${selectedSymbols.length} symbols fixed; trade only these.`
-                        : 'Autopilot uses the live Claw402 board by default.'}
-                    </div>
-                  </button>
-                </div>
-
-                <div className="hidden mb-4 flex-wrap items-center gap-3">
-                  <span className="text-sm text-nofx-text-muted">
-                    {selectedSymbols.length > 0
-                      ? `${selectedSymbols.length} selected`
-                      : `Without manual picks, runtime uses Claw402.ai Top ${coinSource.vergex_limit || 5} in this range`}
-                  </span>
-                  {selectedSymbols.length === 0 ? (
-                    <select
-                      value={coinSource.vergex_limit || 5}
-                      onChange={(event) =>
-                        patchCoinSource({
-                          vergex_limit: Math.max(Number(event.target.value), 5),
-                        })
-                      }
-                      className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg px-3 py-2 text-sm text-nofx-text"
-                    >
-                      {topNOptions.map((value) => (
-                        <option key={value} value={value}>
-                          Top {value}
-                        </option>
-                      ))}
-                    </select>
-                  ) : null}
-                </div>
-
-                {symbolsError || signalsError ? (
-                  <div className="mb-4 rounded-lg border border-nofx-gold/20 bg-nofx-gold/10 px-3 py-2 text-xs text-nofx-gold">
-                    {symbolsError || signalsError}
-                  </div>
-                ) : null}
-
-                {listMode === 'claw402' &&
-                signals.length === 0 &&
-                !signalsLoading ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void loadSignals()
-                    }}
-                    className="mb-4 inline-flex items-center gap-2 rounded-lg border border-nofx-gold/30 bg-nofx-gold/10 px-4 py-3 text-sm font-semibold text-nofx-gold hover:bg-nofx-gold/15"
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    Load Signal Board
-                  </button>
-                ) : null}
-
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {listMode === 'claw402' && signals.length > 0
-                    ? visibleSignalItems.map((item) => {
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      {visibleSymbols.map((item) => {
                         const symbol = normalizeSymbol(item.symbol)
-                        const selected = selectedSet.has(symbol)
-                        const detailSelected = sameSignalItem(
-                          detailSignal,
-                          item
-                        )
-                        const bias = signalBiasInfo(item.bias)
-                        const BiasIcon = bias.icon
-                        return (
-                          <div
-                            key={`claw402-${item.rank || 0}-${symbol}`}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => void loadSignalDetail(item)}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault()
-                                void loadSignalDetail(item)
-                              }
-                            }}
-                            className={`cursor-pointer rounded-lg border p-3 text-left transition ${
-                              detailSelected || selected
-                                ? 'border-nofx-gold bg-nofx-gold/10'
-                                : 'border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper hover:border-[rgba(26,24,19,0.24)]'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-base font-semibold text-nofx-text">
-                                {symbol}
-                              </span>
-                              <span className="font-mono text-xs text-nofx-gold">
-                                #{item.rank || '-'}
-                              </span>
-                            </div>
-                            <div className="mt-4 flex items-center justify-between gap-3">
-                              <div
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-semibold ${bias.classes}`}
-                              >
-                                <BiasIcon className="h-3.5 w-3.5" />
-                                {bias.label}
-                              </div>
-                              <span className="font-mono text-xs text-nofx-text-muted">
-                                {formatSignalStrength(item)}
-                              </span>
-                            </div>
-                            <div className="mt-4 flex items-center justify-between gap-3 border-t border-[rgba(26,24,19,0.14)] pt-3 text-[11px] uppercase tracking-wide text-nofx-text-muted">
-                              <span>{categoryLabel(item.category, 'en')}</span>
-                              <span>{signalMarketType(item)}</span>
-                            </div>
-                          </div>
-                        )
-                      })
-                    : visibleSymbols.map((item) => {
-                        const symbol = normalizeSymbol(item.symbol)
-                        const signal = signalMap.get(symbol)
                         const selected = selectedSet.has(symbol)
                         return (
                           <button
@@ -2239,133 +1101,38 @@ export function StrategyStudioPage() {
                                 {symbol}
                               </span>
                               <span className="text-[10px] text-nofx-text-muted">
-                                {signal?.rank
-                                  ? `#${signal.rank}`
-                                  : formatChange(item.change_24h_pct)}
+                                {formatChange(item.change_24h_pct)}
                               </span>
                             </div>
                             <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-nofx-text-muted">
-                              <span>{categoryLabel(item.category, 'en')}</span>
+                              <span>{item.category || 'TradeFi'}</span>
                               <span>
-                                {signal?.bias ||
-                                  (item.mark_price
-                                    ? `$${item.mark_price.toFixed(2)}`
-                                    : 'ready')}
+                                {item.mark_price
+                                  ? `$${item.mark_price.toFixed(2)}`
+                                  : 'ready'}
                               </span>
                             </div>
                           </button>
                         )
                       })}
-                </div>
+                    </div>
 
-                {listMode === 'claw402' ? (
-                  <div
-                    id="claw402-detail-panel"
-                    className="mt-4 scroll-mt-28 space-y-4"
-                  >
-                    {detailSignal ? (
-                      <>
-                        <section className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter px-4 py-3">
-                          <div className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-center">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono text-xl font-semibold text-nofx-text">
-                                  {normalizeSymbol(detailSignal.symbol)}
-                                </span>
-                                <span className="rounded-md bg-nofx-gold/10 px-2 py-1 text-xs font-semibold text-nofx-gold">
-                                  #{detailSignal.rank || '-'}
-                                </span>
-                                <span className="rounded-md bg-nofx-bg-deeper px-2 py-1 text-xs text-nofx-text-muted">
-                                  {categoryLabel(detailSignal.category, 'en')}
-                                </span>
-                              </div>
-                              <div className="mt-2 flex flex-wrap gap-2 font-mono text-xs text-nofx-text-muted">
-                                <span>{signalMarketType(detailSignal)}</span>
-                                <span>·</span>
-                                <span>
-                                  {strategySymbolForSignal(detailSignal)}
-                                </span>
-                                <span>·</span>
-                                <span>mainnet</span>
-                                <span>·</span>
-                                <span>±{detailLiqBand}% band</span>
-                              </div>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void loadSignalDetail(
-                                    detailSignal,
-                                    detailLiqBand
-                                  )
-                                }
-                                disabled={detailLoading}
-                                className="inline-flex items-center gap-2 rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper px-3 py-2 text-xs text-nofx-text-muted hover:text-nofx-text disabled:opacity-50"
-                              >
-                                <RefreshCw
-                                  className={`h-3.5 w-3.5 ${
-                                    detailLoading ? 'animate-spin' : ''
-                                  }`}
-                                />
-                                Refresh
-                              </button>
-                            </div>
-                          </div>
-                          {detailLoading ? (
-                            <div className="mt-3 inline-flex items-center gap-2 text-xs text-nofx-text-muted">
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              Loading Signal Lab and heatmap...
-                            </div>
-                          ) : null}
-                          {detailError ? (
-                            <div className="mt-3 rounded-md border border-nofx-gold/20 bg-nofx-gold/10 px-3 py-2 text-xs text-nofx-gold">
-                              {detailError}
-                            </div>
-                          ) : null}
-                        </section>
-
-                        <CostLiquidationHeatmap heatmap={heatmap} />
-                        <SignalLabPanel
-                          lab={signalLab}
-                          activeBand={detailLiqBand}
-                          loading={detailLoading}
-                          onBandChange={selectDetailBand}
-                        />
-                      </>
-                    ) : (
-                      <div className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper px-4 py-4 text-sm text-nofx-text-muted">
-                        NOFX Autopilot reviews the Claw402 board, Signal Lab,
-                        liquidation structure, and raw candles automatically.
+                    {visibleSymbols.length === 0 && !symbolsLoading ? (
+                      <div className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper px-3 py-3 text-sm text-nofx-text-muted">
+                        {t('strategyStudio.noMarketsAvailable', language)}
                       </div>
-                    )}
-                  </div>
-                ) : null}
-
-                {listMode === 'claw402' &&
-                signals.length > 0 &&
-                visibleSignalItems.length === 0 ? (
-                  <div className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper px-3 py-3 text-sm text-nofx-text-muted">
-                    No Claw402 markets available.
-                  </div>
-                ) : null}
-
-                {listMode === 'pool' &&
-                visibleSymbols.length === 0 &&
-                !symbolsLoading ? (
-                  <div className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper px-3 py-3 text-sm text-nofx-text-muted">
-                    No markets available.
-                  </div>
+                    ) : null}
+                  </>
                 ) : null}
               </section>
 
               <details className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-4">
                 <summary className="cursor-pointer text-sm font-semibold text-nofx-text">
-                  {text(language, 'Advanced settings', 'Advanced settings')}
+                  {t('strategyStudio.advancedSettings', language)}
                 </summary>
                 <div className="mt-4 rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter p-4">
                   <div className="mb-3 text-sm font-semibold text-nofx-text">
-                    {text(language, 'Trading style', 'Trading style')}
+                    {t('strategyStudio.tradingStyle', language)}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {profileOptions.map((profile) => (
@@ -2379,7 +1146,7 @@ export function StrategyStudioPage() {
                             : 'border-[rgba(26,24,19,0.14)] text-nofx-text-muted hover:text-nofx-text'
                         }`}
                       >
-                        {text(language, profile.zh, profile.en)}
+                        {pick(language, profile.zh, profile.en, profile.id)}
                       </button>
                     ))}
                   </div>
@@ -2388,12 +1155,12 @@ export function StrategyStudioPage() {
                   <div className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter p-4">
                     <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-nofx-text">
                       <Sparkles className="h-4 w-4 text-nofx-gold" />
-                      {text(language, 'Raw candles', 'Raw candles')}
+                      {t('strategyStudio.rawCandles', language)}
                     </div>
                     <div className="space-y-4">
                       <div>
                         <div className="mb-2 text-xs text-nofx-text-muted">
-                          {text(language, 'Timeframe', 'Timeframe')}
+                          {t('strategyStudio.timeframe', language)}
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {timeframeOptions.map((timeframe) => (
@@ -2415,7 +1182,7 @@ export function StrategyStudioPage() {
                       </div>
                       <div>
                         <div className="mb-2 text-xs text-nofx-text-muted">
-                          {text(language, 'Bars', 'Bars')}
+                          {t('strategyStudio.bars', language)}
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {barCountOptions.map((count) => (
@@ -2440,12 +1207,12 @@ export function StrategyStudioPage() {
                   <div className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter p-4">
                     <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-nofx-text">
                       <Shield className="h-4 w-4 text-nofx-success" />
-                      {text(language, 'Trading parameters', 'Trading parameters')}
+                      {t('strategyStudio.tradingParameters', language)}
                     </div>
                     <div className="grid gap-4 sm:grid-cols-3">
                       <label className="space-y-2">
                         <span className="text-xs text-nofx-text-muted">
-                          {text(language, 'Max positions', 'Max positions')}
+                          {t('strategyStudio.maxPositions', language)}
                         </span>
                         <select
                           value={risk.max_positions}
@@ -2465,7 +1232,7 @@ export function StrategyStudioPage() {
                       </label>
                       <label className="space-y-2">
                         <span className="text-xs text-nofx-text-muted">
-                          {text(language, 'Leverage', 'Leverage')}
+                          {t('strategyStudio.leverage', language)}
                         </span>
                         <select
                           value={risk.altcoin_max_leverage}
@@ -2483,7 +1250,7 @@ export function StrategyStudioPage() {
                       </label>
                       <label className="space-y-2">
                         <span className="text-xs text-nofx-text-muted">
-                          {text(language, 'Entry confidence', 'Entry confidence')}
+                          {t('strategyStudio.entryConfidence', language)}
                         </span>
                         <select
                           value={risk.min_confidence}
@@ -2507,18 +1274,14 @@ export function StrategyStudioPage() {
 
                 <div className="mt-4 rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter p-4">
                   <div className="mb-2 text-sm font-semibold text-nofx-text">
-                    {text(language, 'Strategy note', 'Strategy note')}
+                    {t('strategyStudio.strategyNote', language)}
                   </div>
                   <textarea
                     value={aiConfig.custom_prompt || ''}
                     onChange={(event) =>
                       patchAI({ custom_prompt: event.target.value })
                     }
-                    placeholder={text(
-                      language,
-                      'Example: only trade clean trends; skip entries when board signals conflict with candles.',
-                      'Example: only trade clean trends; skip entries when board signals conflict with candles.'
-                    )}
+                    placeholder={t('strategyStudio.strategyNotePlaceholder', language)}
                     className="h-28 w-full resize-none rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg px-3 py-2 text-sm text-nofx-text outline-none placeholder:text-nofx-text-muted/50"
                   />
                 </div>
@@ -2532,7 +1295,7 @@ export function StrategyStudioPage() {
                 className="inline-flex items-center gap-2 rounded-lg bg-nofx-gold px-4 py-2 text-sm font-semibold text-nofx-bg hover:bg-nofx-gold-highlight"
               >
                 <Plus className="h-4 w-4" />
-                {text(language, 'Initialize Autopilot', 'Initialize Autopilot')}
+                {t('strategyStudio.initializeAutopilot', language)}
               </button>
             </div>
           )}

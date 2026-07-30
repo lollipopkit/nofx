@@ -401,16 +401,6 @@ func (at *AutoTrader) reloadStrategyConfigIfChanged() error {
 	}
 	strategyConfig.ClampLimits()
 
-	// Autopilot (vergex_signal/claw402) runs a balanced multi-position book:
-	// hold several instruments at once with a smaller per-position notional so
-	// multiple long/short positions fit the margin. Applied after ClampLimits so
-	// the book size is not capped back down to the conservative default.
-	if strategyConfig.CoinSource.SourceType == "vergex_signal" {
-		strategyConfig.RiskControl.MaxPositions = 6
-		strategyConfig.RiskControl.BTCETHMaxPositionValueRatio = 1.2
-		strategyConfig.RiskControl.AltcoinMaxPositionValueRatio = 1.2
-	}
-
 	at.config.StrategyConfig = strategyConfig
 	at.config.StrategyConfigRaw = strategy.Config
 	at.strategyEngine = kernel.NewStrategyEngine(strategyConfig)

@@ -19,8 +19,6 @@ import { SetupPage } from '../components/modals/SetupPage'
 import { CompetitionPage } from '../components/trader/CompetitionPage'
 import { AITradersPage } from '../components/trader/AITradersPage'
 import { FAQPage } from '../pages/FAQPage'
-import { BeginnerOnboardingPage } from '../pages/BeginnerOnboardingPage'
-import { DataPage } from '../pages/DataPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { StrategyStudioPage } from '../pages/StrategyStudioPage'
 import { TerminalDashboard } from '../components/terminal/TerminalDashboard'
@@ -29,7 +27,6 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { useSystemConfig } from '../hooks/useSystemConfig'
 import { t } from '../i18n/translations'
 import { api } from '../lib/api'
-import { getUserMode } from '../lib/onboarding'
 import type {
   AccountInfo,
   DecisionRecord,
@@ -187,11 +184,7 @@ function AppChrome({
   )
 }
 
-function TradersRoute({
-  showBeginnerOnboarding = false,
-}: {
-  showBeginnerOnboarding?: boolean
-}) {
+function TradersRoute() {
   const navigate = useNavigate()
   const { user, token } = useAuth()
   const { data: traders } = useSWR<TraderInfo[]>(
@@ -204,11 +197,7 @@ function TradersRoute({
   )
 
   return (
-    <AppChrome
-      currentPage="traders"
-      animateContent
-      extraContent={showBeginnerOnboarding ? <BeginnerOnboardingPage /> : null}
-    >
+    <AppChrome currentPage="traders" animateContent>
       <AITradersPage
         onTraderSelect={(traderId) => {
           const trader = traders?.find((item) => item.trader_id === traderId)
@@ -413,7 +402,7 @@ export function AppRoutes() {
           path={ROUTES.setup}
           element={
             user ? (
-              <Navigate to={ROUTES.welcome} replace />
+              <Navigate to={ROUTES.traders} replace />
             ) : systemConfig?.initialized ? (
               <Navigate to={ROUTES.login} replace />
             ) : (
@@ -430,34 +419,12 @@ export function AppRoutes() {
           }
         />
         <Route
-          path={ROUTES.data}
-          element={
-            <AppChrome currentPage="data" showFooter={false}>
-              <DataPage />
-            </AppChrome>
-          }
-        />
-        <Route
           path={ROUTES.settings}
           element={
             isAuthenticated ? (
               <AppChrome showFooter={false}>
                 <SettingsPage />
               </AppChrome>
-            ) : (
-              <Navigate to={ROUTES.login} replace />
-            )
-          }
-        />
-        <Route
-          path={ROUTES.welcome}
-          element={
-            isAuthenticated ? (
-              getUserMode() === 'beginner' ? (
-                <TradersRoute showBeginnerOnboarding />
-              ) : (
-                <Navigate to={ROUTES.traders} replace />
-              )
             ) : (
               <Navigate to={ROUTES.login} replace />
             )

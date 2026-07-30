@@ -326,10 +326,10 @@ CRITICAL: Always use the "id" field for strategy_id.`,
 IMPORTANT: For most use cases just POST {"name":"<name>"} — the backend fills everything in. Only include "config" when the user explicitly requests custom settings (specific coins, custom leverage, custom timeframes).
 
 StrategyConfig fields:
-  coin_source.source_type: "vergex_signal" (Claw402/Vergex signal-ranking; default and recommended)
-  coin_source.vergex_limit: number of Claw402 candidates enriched with detail data (default 10, max 10)
-  coin_source.vergex_market_type: "all" for the full Claw402 board; detail calls use each ranking item's market_type
-  coin_source.vergex_chain: "hyperliquid"
+  coin_source.source_type: "hyper_main" (top N Hyperliquid pairs by 24h volume; default and recommended) | "static" | "ai500" | "oi_top" | "oi_low" | "hyper_all" | "hyper_rank"
+  coin_source.use_hyper_main: true when source_type is "hyper_main"
+  coin_source.hyper_main_limit: number of top-volume candidates to trade (default 20)
+  coin_source.static_coins: explicit symbol list, used when source_type is "static"
   indicators.klines.primary_timeframe: "1m"|"3m"|"5m"|"15m"|"1h"|"4h" — scalping→"5m", trend/swing→"1h"/"4h"
   indicators.klines.primary_count: number of candles (20-100)
   indicators.klines.enable_multi_timeframe: true for trend/swing analysis
