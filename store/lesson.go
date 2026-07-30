@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"gorm.io/gorm"
 )
@@ -166,9 +167,13 @@ func NewLessonStore(db *gorm.DB) *LessonStore {
 
 func (s *LessonStore) initTables() error {
 	if s.db.Dialector.Name() == "postgres" {
-		var tableExists int64
-		s.db.Raw(`SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'trader_lessons'`).Scan(&tableExists)
-		if tableExists > 0 {
+		// Both tables must exist before skipping. Checking only one would make a
+		// partially-completed first migration permanent: isAvailable() requires
+		// both, so learning would stay silently disabled with no error surfaced.
+		var tableCount int64
+		s.db.Raw(`SELECT COUNT(*) FROM information_schema.tables WHERE table_name IN ('trader_lessons', 'trade_reflections')`).
+			Scan(&tableCount)
+		if tableCount >= 2 {
 			return nil
 		}
 	}
@@ -599,6 +604,18 @@ func jaccardSimilarity(a, b string) float64 {
 	return float64(intersection) / float64(union)
 }
 
+// truncateUTF8 shortens text to at most max bytes without splitting a rune.
+func truncateUTF8(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	cut := max
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
+}
+
 func wordSet(s string) map[string]bool {
 	out := map[string]bool{}
 	for _, word := range strings.Fields(strings.ToLower(s)) {
@@ -816,9 +833,11 @@ func (s *LessonStore) FinishReflection(id int64, status, verdict, rawResponse st
 	if err != nil {
 		idsJSON = []byte("[]")
 	}
-	if len(rawResponse) > 8000 {
-		rawResponse = rawResponse[:8000]
-	}
+	// Rune-aware: raw responses routinely exceed this and routinely contain
+	// multibyte characters. A mid-rune cut makes the UPDATE fail on PostgreSQL,
+	// and every caller discards this error, which would leave the row stuck at
+	// "pending" — the state the UI reads as still in flight.
+	rawResponse = truncateUTF8(rawResponse, 8000)
 	return s.db.Model(&TradeReflection{}).
 		Where("id = ?", id).
 		Updates(map[string]interface{}{

@@ -269,3 +269,65 @@ func TestAgentCycleSendsToolDefinitions(t *testing.T) {
 		}
 	}
 }
+
+// After the model opens a position, the cycle snapshot must show it. Otherwise
+// a model that verifies its own work with get_positions sees nothing and
+// concludes the order failed.
+func TestExecutedOpenIsVisibleInSnapshot(t *testing.T) {
+	ctx := agentTestContext()
+	applyExecutedActionToContext(ctx, kernel.Decision{
+		Symbol: "BTCUSDT", Action: "open_long", Leverage: 5,
+	})
+
+	if len(ctx.Positions) != 1 {
+		t.Fatalf("snapshot has %d positions after an open, want 1", len(ctx.Positions))
+	}
+	if ctx.Positions[0].Side != "long" {
+		t.Fatalf("side = %q, want long", ctx.Positions[0].Side)
+	}
+
+	// Closing it removes it again.
+	applyExecutedActionToContext(ctx, kernel.Decision{Symbol: "BTCUSDT", Action: "close_long"})
+	if len(ctx.Positions) != 0 {
+		t.Fatalf("snapshot still shows %d positions after a close", len(ctx.Positions))
+	}
+}
+
+// The duplicate-position throttle reads the same snapshot, so opening the same
+// symbol twice in one cycle must be refused the second time.
+func TestSecondOpenOfSameSymbolIsThrottled(t *testing.T) {
+	at := newAgentTrader(t, &agentMockLLM{})
+	st := &agentCycleState{ctx: agentTestContext(), record: &store.DecisionRecord{}}
+
+	// Simulate the first open having gone through.
+	applyExecutedActionToContext(st.ctx, kernel.Decision{
+		Symbol: "BTCUSDT", Action: "open_long", Leverage: 5,
+	})
+
+	result := at.toolTradeAction(toolOpenLong,
+		`{"symbol":"BTCUSDT","position_size_usd":100,"leverage":5,"stop_loss":1,"take_profit":2,"confidence":90,"reasoning":"again"}`, st)
+
+	if !strings.Contains(result, "throttle") {
+		t.Fatalf("re-opening a held symbol should be throttled, got %s", result)
+	}
+}
+
+// A failing order still consumes the per-cycle open budget, matching the
+// single-shot path — otherwise a model whose orders keep failing can retry
+// until it exhausts the iteration cap.
+func TestFailedOpenStillConsumesCycleBudget(t *testing.T) {
+	at := newAgentTrader(t, &agentMockLLM{})
+	st := &agentCycleState{ctx: agentTestContext(), record: &store.DecisionRecord{}}
+
+	// No exchange is wired in this harness, so execution blows up after the
+	// gates pass. The budget must already have been consumed by then.
+	func() {
+		defer func() { _ = recover() }()
+		at.toolTradeAction(toolOpenLong,
+			`{"symbol":"BTCUSDT","position_size_usd":100,"leverage":5,"stop_loss":1,"take_profit":2,"confidence":90,"reasoning":"x"}`, st)
+	}()
+
+	if st.opensAttempted != 1 {
+		t.Fatalf("opensAttempted = %d, want 1 — the attempt must count even though it failed", st.opensAttempted)
+	}
+}

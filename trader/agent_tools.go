@@ -33,11 +33,61 @@ const (
 // (opens executed so far, the decision record being built) so that both paths
 // enforce the same limits with the same counters.
 type agentCycleState struct {
-	ctx           *kernel.Context
-	record        *store.DecisionRecord
-	opensExecuted int
-	finished      bool
-	finishNote    string
+	ctx    *kernel.Context
+	record *store.DecisionRecord
+	// opensAttempted counts opens that cleared the throttle, matching how the
+	// single-shot path consumes its per-cycle budget.
+	opensAttempted int
+	finished       bool
+	finishNote     string
+}
+
+// applyExecutedActionToContext folds a just-executed order into the cycle
+// snapshot so later tool calls — and the gates that read the same snapshot —
+// see the position the model just took.
+//
+// The entry is approximate (fill price and quantity are only known once the
+// exchange reports them); it exists to answer "do I already hold this", not to
+// report PnL.
+func applyExecutedActionToContext(ctx *kernel.Context, decision kernel.Decision) {
+	if ctx == nil {
+		return
+	}
+	symbol := normalizeUniverseSymbol(decision.Symbol)
+
+	if isCloseAction(decision.Action) {
+		remaining := ctx.Positions[:0]
+		for _, pos := range ctx.Positions {
+			if normalizeUniverseSymbol(pos.Symbol) == symbol {
+				continue
+			}
+			remaining = append(remaining, pos)
+		}
+		ctx.Positions = remaining
+		return
+	}
+
+	if !isOpenAction(decision.Action) {
+		return
+	}
+
+	side := "long"
+	if decision.Action == "open_short" {
+		side = "short"
+	}
+	for _, pos := range ctx.Positions {
+		if normalizeUniverseSymbol(pos.Symbol) == symbol {
+			return // already reflected
+		}
+	}
+	// Entry price and quantity are only known once the exchange reports the
+	// fill, so they stay zero here.
+	ctx.Positions = append(ctx.Positions, kernel.PositionInfo{
+		Symbol:     decision.Symbol,
+		Side:       side,
+		Leverage:   decision.Leverage,
+		UpdateTime: time.Now().UTC().UnixMilli(),
+	})
 }
 
 // tradingTools returns the tool definitions handed to the model.
@@ -434,9 +484,18 @@ func (at *AutoTrader) toolTradeAction(action, raw string, st *agentCycleState) s
 	}
 
 	// Gate 5: throttle (min hold time, re-entry cooldown, opens per cycle/hour).
-	if reason := at.tradeThrottleReason(decision, st.ctx, st.opensExecuted); reason != "" {
+	if reason := at.tradeThrottleReason(decision, st.ctx, st.opensAttempted); reason != "" {
 		at.logWarnf("🧊 %s %s blocked: %s", decision.Symbol, decision.Action, reason)
 		return toolError("%s", reason)
+	}
+
+	// Count the attempt, not the success. The single-shot path consumes its
+	// per-cycle open budget as soon as the throttle passes; counting only
+	// successes here would let a model whose orders keep failing retry until it
+	// exhausts the iteration cap, contradicting the prompt's promise that a
+	// rejection is final for the cycle.
+	if isOpenAction(decision.Action) {
+		st.opensAttempted++
 	}
 
 	// Execute through the shared path, which enforces position value ratio,
@@ -463,9 +522,12 @@ func (at *AutoTrader) toolTradeAction(action, raw string, st *agentCycleState) s
 		actionRecord.Success = true
 		st.record.ExecutionLog = append(st.record.ExecutionLog,
 			fmt.Sprintf("✓ %s %s succeeded", decision.Symbol, decision.Action))
-		if isOpenAction(decision.Action) {
-			st.opensExecuted++
-		}
+		// Keep the cycle snapshot in step with what the model has actually done.
+		// Without this, a model that opens a position and then calls
+		// get_positions to check its work sees nothing and reasonably concludes
+		// the order failed — and the duplicate-position throttle, which reads
+		// the same snapshot, would let it open the symbol again.
+		applyExecutedActionToContext(st.ctx, decision)
 	}
 	st.record.Decisions = append(st.record.Decisions, actionRecord)
 

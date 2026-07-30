@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"nofx/kernel"
 	"nofx/mcp"
@@ -233,9 +234,15 @@ func compactArgs(raw string) string {
 	return truncate(compact, 160)
 }
 
+// truncate shortens text to at most max bytes without splitting a rune. This
+// text is persisted as the decision trace, so a mid-rune cut would corrupt it.
 func truncate(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
-	return s[:max] + "…"
+	cut := max
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "…"
 }

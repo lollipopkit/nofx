@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -424,5 +425,59 @@ func TestGroupSimilarLessonsFindsNearDuplicates(t *testing.T) {
 	ids := map[int64]bool{groups[0][0].ID: true, groups[0][1].ID: true}
 	if !ids[1] || !ids[2] {
 		t.Fatalf("wrong pair grouped: %+v", groups[0])
+	}
+}
+
+// Truncation must not split a rune. A Chinese strategy's chain of thought is
+// fed straight into these prompts, and a mid-rune cut produces invalid UTF-8
+// that PostgreSQL rejects on insert.
+func TestTruncateUTF8DoesNotSplitRunes(t *testing.T) {
+	// Each Chinese character is 3 bytes, so cutting at 10 lands mid-rune.
+	input := "这是一段很长的中文推理内容需要被截断"
+
+	got := truncateUTF8(input, 10)
+	if !utf8.ValidString(got) {
+		t.Fatalf("truncation produced invalid UTF-8: %q", got)
+	}
+	if len(got) > 10 {
+		t.Fatalf("truncated to %d bytes, limit was 10", len(got))
+	}
+
+	// Short input must pass through untouched.
+	if got := truncateUTF8("short", 100); got != "short" {
+		t.Fatalf("short input was modified: %q", got)
+	}
+}
+
+// FinishReflection must survive a long multibyte response rather than failing
+// the update and leaving the row stuck at "pending".
+func TestFinishReflectionAcceptsLongMultibyteResponse(t *testing.T) {
+	lessons := newLessonFixture(t)
+
+	reflection, err := lessons.BeginReflection(&TradeReflection{
+		TraderID: "t1", PositionID: 1, ExitTime: 1000,
+	})
+	if err != nil || reflection == nil {
+		t.Fatalf("begin: %v", err)
+	}
+
+	long := ""
+	for len(long) < 12000 {
+		long += "这是一段很长的中文回复内容。"
+	}
+
+	if err := lessons.FinishReflection(reflection.ID, ReflectionDone, "none", long, nil); err != nil {
+		t.Fatalf("finish with long multibyte response: %v", err)
+	}
+
+	rows, _ := lessons.ListReflections("t1", 10)
+	if len(rows) != 1 {
+		t.Fatalf("got %d reflections", len(rows))
+	}
+	if rows[0].Status != ReflectionDone {
+		t.Fatalf("status = %q, want done", rows[0].Status)
+	}
+	if !utf8.ValidString(rows[0].RawResponse) {
+		t.Fatal("stored raw_response is not valid UTF-8")
 	}
 }

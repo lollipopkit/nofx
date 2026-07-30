@@ -217,3 +217,32 @@ func TestExpireStaleMarksOldPendingProposals(t *testing.T) {
 		t.Fatalf("expired %d proposals, want 1", n)
 	}
 }
+
+// The snapshot is taken from the trader's clamped in-memory config, but approval
+// reads straight from ParseConfig, which is not clamped. Without clamping first,
+// any strategy row holding an unclamped value (a missing field parses as 0)
+// would fail the snapshot check forever and be permanently unapprovable.
+func TestApplyProposalClampsBeforeComparingSnapshot(t *testing.T) {
+	cfg := testConfig()
+	// Simulate a stored config whose value is out of range — e.g. the field was
+	// absent from the JSON and parsed as zero.
+	cfg.RiskControl.MinPositionSize = 0
+
+	clamped := *cfg
+	clamped.ClampLimits()
+	snapshot := clamped.RiskControl.MinPositionSize
+	if snapshot == 0 {
+		t.Skip("ClampLimits does not raise a zero min_position_size; nothing to assert")
+	}
+
+	proposal := &StrategyProposal{
+		Param:        "risk_control.min_position_size",
+		CurrentValue: formatNumeric(snapshot, "float"),
+		// Stay inside the allowed range.
+		ProposedValue: formatNumeric(snapshot+1, "float"),
+	}
+
+	if err := ApplyProposal(cfg, proposal); err != nil {
+		t.Fatalf("apply should succeed once the config is clamped to match the snapshot: %v", err)
+	}
+}

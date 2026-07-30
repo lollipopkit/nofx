@@ -291,3 +291,86 @@ func TestLearningDisabledSkipsEverything(t *testing.T) {
 		t.Fatalf("disabled learning still called the LLM %d times", llm.calls)
 	}
 }
+
+// Seeding must land on the NEWEST close. Taking the oldest-but-N would put the
+// watermark far in the past and make the loop crawl through history at the rate
+// limit, never reaching the present.
+func TestSeedWatermarkUsesNewestClose(t *testing.T) {
+	llm := &agentMockLLM{}
+	at := newLearningTrader(t, llm)
+
+	nowMs := time.Now().UTC().UnixMilli()
+	for i := 0; i < 5; i++ {
+		pos := &store.TraderPosition{
+			TraderID:    at.id,
+			Symbol:      "BTCUSDT",
+			Side:        "LONG",
+			Quantity:    0,
+			EntryPrice:  100,
+			ExitPrice:   101,
+			EntryTime:   nowMs - int64((10-i)*60_000),
+			ExitTime:    nowMs - int64((5-i)*60_000),
+			Status:      "CLOSED",
+			RealizedPnL: 1,
+		}
+		// Create() forces status to OPEN; CreateOpenPosition respects an
+		// explicitly closed row.
+		if err := at.store.Position().CreateOpenPosition(pos); err != nil {
+			t.Fatalf("create position %d: %v", i, err)
+		}
+	}
+	newestExit := nowMs - int64(1*60_000)
+
+	at.seedReflectionWatermark()
+
+	watermark, err := at.store.Lesson().ReflectionWatermark(at.id)
+	if err != nil {
+		t.Fatalf("watermark: %v", err)
+	}
+	if watermark != newestExit {
+		t.Fatalf("watermark = %d, want the newest close %d", watermark, newestExit)
+	}
+
+	// Nothing older should now be picked up.
+	pending, err := at.store.Position().GetClosedPositionsSince(at.id, watermark, 10)
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(pending) != 0 {
+		t.Fatalf("seeding left %d historical trades to replay", len(pending))
+	}
+}
+
+// The symbol whitelist must reflect what the account trades NOW: one lesson
+// naming a symbol outside it discards the entire batch review.
+func TestKnownSymbolsCoversRecentTrades(t *testing.T) {
+	llm := &agentMockLLM{}
+	at := newLearningTrader(t, llm)
+
+	nowMs := time.Now().UTC().UnixMilli()
+	symbols := []string{"OLDCOIN", "MIDCOIN", "NEWCOIN"}
+	for i, symbol := range symbols {
+		pos := &store.TraderPosition{
+			TraderID:   at.id,
+			Symbol:     symbol,
+			Side:       "LONG",
+			EntryPrice: 100,
+			ExitPrice:  101,
+			EntryTime:  nowMs - int64((10-i)*60_000),
+			ExitTime:   nowMs - int64((5-i)*60_000),
+			Status:     "CLOSED",
+		}
+		if err := at.store.Position().CreateOpenPosition(pos); err != nil {
+			t.Fatalf("create %s: %v", symbol, err)
+		}
+	}
+
+	known := at.knownSymbols()
+	found := map[string]bool{}
+	for _, symbol := range known {
+		found[symbol] = true
+	}
+	if !found["NEWCOIN"] {
+		t.Fatalf("most recently traded symbol missing from whitelist: %v", known)
+	}
+}

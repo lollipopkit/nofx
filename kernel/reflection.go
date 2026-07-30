@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"nofx/market"
 )
@@ -150,12 +151,20 @@ func closeReasonOrUnknown(reason string) string {
 	return reason
 }
 
+// truncateForPrompt shortens text to at most max bytes without splitting a
+// rune. Slicing bytes here would produce invalid UTF-8 for any non-ASCII lesson
+// text — and a Chinese-language strategy's chain of thought is fed straight
+// into these prompts — which PostgreSQL rejects outright on insert.
 func truncateForPrompt(s string, max int) string {
 	s = strings.TrimSpace(s)
 	if len(s) <= max {
 		return s
 	}
-	return s[:max] + "…"
+	cut := max
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "…"
 }
 
 // ParseLessonsResponse extracts and validates a reflection response.
@@ -249,10 +258,7 @@ func validateReflectionLessons(lessons []ReflectionLesson, knownSymbols []string
 		lesson.Timeframe = strings.TrimSpace(lesson.Timeframe)
 
 		if lesson.Title == "" {
-			lesson.Title = lesson.Statement
-			if len(lesson.Title) > maxLessonTitle {
-				lesson.Title = lesson.Title[:maxLessonTitle]
-			}
+			lesson.Title = truncateForPrompt(lesson.Statement, maxLessonTitle)
 		}
 
 		cleaned = append(cleaned, lesson)

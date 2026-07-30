@@ -489,7 +489,11 @@ func (at *AutoTrader) reflectOnNewlyClosedTrades() {
 // seedReflectionWatermark marks the most recent closed trade as already
 // reviewed, so learning starts from the present rather than replaying history.
 func (at *AutoTrader) seedReflectionWatermark() {
-	positions, err := at.store.Position().GetClosedPositionsSince(at.id, 0, 200)
+	// Must be the newest close. GetClosedPositionsSince orders ascending, so
+	// taking its last row would pick the oldest-but-N trade and seed the
+	// watermark far in the past — the loop would then crawl through history at
+	// the rate limit and never reach the present.
+	positions, err := at.store.Position().GetClosedPositions(at.id, 1)
 	if err != nil || len(positions) == 0 {
 		// No history at all: record a zero-position marker so the watermark is
 		// non-zero and the next tick proceeds normally.
@@ -505,7 +509,7 @@ func (at *AutoTrader) seedReflectionWatermark() {
 		return
 	}
 
-	newest := positions[len(positions)-1]
+	newest := positions[0]
 	reflection, err := at.store.Lesson().BeginReflection(&store.TradeReflection{
 		TraderID:   at.id,
 		PositionID: newest.ID,
@@ -687,7 +691,10 @@ func (at *AutoTrader) knownSymbols(extra ...string) []string {
 		}
 	}
 	if at.store != nil {
-		if positions, err := at.store.Position().GetClosedPositionsSince(at.id, 0, 100); err == nil {
+		// Most RECENT closes: the batch prompt shows per-symbol stats for what
+		// the account actually trades now, and a lesson naming a symbol absent
+		// from this whitelist discards the entire review.
+		if positions, err := at.store.Position().GetClosedPositions(at.id, 100); err == nil {
 			for _, pos := range positions {
 				if pos != nil {
 					add(pos.Symbol)

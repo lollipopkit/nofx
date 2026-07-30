@@ -398,6 +398,13 @@ func ApplyProposal(cfg *StrategyConfig, p *StrategyProposal) error {
 		return fmt.Errorf("proposed value %v is outside the allowed range [%v, %v]", proposed, spec.Min, spec.Max)
 	}
 
+	// The snapshot was taken from the trader's in-memory config, which is always
+	// clamped. The config handed in here comes straight from ParseConfig, which
+	// is not — so a stored value that is zero or out of range would otherwise
+	// look like "someone changed it" and make approval permanently impossible
+	// for that strategy.
+	cfg.ClampLimits()
+
 	if p.CurrentValue != "" {
 		snapshot, err := parseNumeric(p.CurrentValue)
 		if err == nil {
