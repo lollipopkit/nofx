@@ -191,6 +191,23 @@ func (s *DecisionStore) LogDecision(record *DecisionRecord) error {
 }
 
 // GetLatestRecords gets the latest N records for specified trader (sorted by time in ascending order: old to new)
+// GetRecordByID loads a single decision record. Used by the learning loop to
+// recover what the model believed when it opened a position.
+func (s *DecisionStore) GetRecordByID(traderID string, id int64) (*DecisionRecord, error) {
+	if id == 0 {
+		return nil, nil
+	}
+	var row DecisionRecordDB
+	err := s.db.Where("id = ? AND trader_id = ?", id, traderID).First(&row).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get decision record %d: %w", id, err)
+	}
+	return row.toRecord(), nil
+}
+
 func (s *DecisionStore) GetLatestRecords(traderID string, n int) ([]*DecisionRecord, error) {
 	var dbRecords []*DecisionRecordDB
 	err := s.db.Where("trader_id = ?", traderID).

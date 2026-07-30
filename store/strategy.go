@@ -36,6 +36,21 @@ const (
 func (c *StrategyConfig) ClampLimits() {
 	c.NormalizeProductSchema()
 
+	// Bound recalled memory. These caps also bound the token cost of learning,
+	// which is why they are clamped here rather than trusted from config.
+	if c.Learning.MaxLessons <= 0 {
+		c.Learning.MaxLessons = 8
+	}
+	if c.Learning.MaxLessons > 20 {
+		c.Learning.MaxLessons = 20
+	}
+	if c.Learning.MaxChars <= 0 {
+		c.Learning.MaxChars = 1200
+	}
+	if c.Learning.MaxChars > 4000 {
+		c.Learning.MaxChars = 4000
+	}
+
 	// Clamp coin source limits
 	if c.CoinSource.AI500Limit > MaxCandidateCoins {
 		c.CoinSource.AI500Limit = MaxCandidateCoins
@@ -589,7 +604,8 @@ type StrategyConfig struct {
 	// AgentMode runs each cycle as a multi-turn tool-calling loop instead of a
 	// single request/response. Opt-in: existing strategies keep the single-shot
 	// behaviour until this is explicitly enabled.
-	AgentMode bool `json:"-"`
+	AgentMode bool           `json:"-"`
+	Learning  LearningConfig `json:"-"`
 
 	// Grid trading configuration (only used when StrategyType == "grid_trading")
 	GridConfig *GridStrategyConfig `json:"grid_config,omitempty"`
@@ -608,6 +624,22 @@ type AIStrategyConfig struct {
 	RiskControl    RiskControlConfig    `json:"risk_control"`
 	PromptSections PromptSectionsConfig `json:"prompt_sections,omitempty"`
 	AgentMode      bool                 `json:"agent_mode,omitempty"`
+	Learning       LearningConfig       `json:"learning,omitempty"`
+}
+
+// LearningConfig controls whether the trader reflects on its own closed trades
+// and feeds what it concludes back into later decisions.
+//
+// It lives on the strategy rather than the trader because prompt size is a
+// strategy-level concern: EstimateTokens is a method on StrategyConfig and the
+// UI's token gauge is scoped the same way.
+type LearningConfig struct {
+	// Enabled is opt-in. Existing strategies do not start reflecting (or paying
+	// for reflection calls) on upgrade.
+	Enabled bool `json:"enabled"`
+	// MaxLessons and MaxChars bound how much recalled memory reaches the prompt.
+	MaxLessons int `json:"max_lessons,omitempty"`
+	MaxChars   int `json:"max_chars,omitempty"`
 }
 
 // PublishStrategyConfig contains settings shared by all strategy types.
@@ -646,6 +678,7 @@ func (c StrategyConfig) MarshalJSON() ([]byte, error) {
 			RiskControl:    c.RiskControl,
 			PromptSections: c.PromptSections,
 			AgentMode:      c.AgentMode,
+			Learning:       c.Learning,
 		}
 	}
 
@@ -668,6 +701,7 @@ func (c *StrategyConfig) UnmarshalJSON(data []byte) error {
 		RiskControl    *RiskControlConfig    `json:"risk_control"`
 		PromptSections *PromptSectionsConfig `json:"prompt_sections"`
 		AgentMode      *bool                 `json:"agent_mode"`
+		Learning       *LearningConfig       `json:"learning"`
 	}
 
 	var raw rawStrategyConfig
@@ -687,6 +721,7 @@ func (c *StrategyConfig) UnmarshalJSON(data []byte) error {
 		c.RiskControl = raw.AIConfig.RiskControl
 		c.PromptSections = raw.AIConfig.PromptSections
 		c.AgentMode = raw.AIConfig.AgentMode
+		c.Learning = raw.AIConfig.Learning
 	} else {
 		if raw.CoinSource != nil {
 			c.CoinSource = *raw.CoinSource
@@ -705,6 +740,9 @@ func (c *StrategyConfig) UnmarshalJSON(data []byte) error {
 		}
 		if raw.AgentMode != nil {
 			c.AgentMode = *raw.AgentMode
+		}
+		if raw.Learning != nil {
+			c.Learning = *raw.Learning
 		}
 	}
 

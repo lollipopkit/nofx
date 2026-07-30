@@ -676,6 +676,10 @@ func (at *AutoTrader) buildTradingContext() (*kernel.Context, error) {
 			logger.Infof("📈 [%s] Trading stats: %d trades, %.1f%% win rate, PF=%.2f, Sharpe=%.2f, DD=%.1f%%",
 				at.name, stats.TotalTrades, stats.WinRate, stats.ProfitFactor, stats.SharpeRatio, stats.MaxDrawdownPct)
 		}
+
+		// Recall lessons for the single-shot prompt. Agent mode pulls these via
+		// the recall_lessons tool instead, so it deliberately skips this.
+		at.attachLessonsToContext(ctx)
 	} else {
 		at.logWarnf("⚠️ Store is nil, cannot get recent trades")
 	}

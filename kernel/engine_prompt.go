@@ -13,6 +13,16 @@ import (
 // Prompt Building - System Prompt
 // ============================================================================
 
+// LegacyScopeClause restores the pre-learning wording of the "Available Data &
+// Scope" paragraph.
+//
+// That paragraph exists to stop certain fine-tuned models stalling on "wait"
+// when an expected input is missing, and its exact wording is load-bearing in a
+// way that cannot be verified offline. This switch is deliberately independent
+// of the learning feature flag, so the prompt change can be rolled back on its
+// own if the wait rate regresses — without also disabling reflection.
+var LegacyScopeClause = false
+
 // BuildSystemPrompt builds System Prompt according to strategy configuration
 func (e *StrategyEngine) BuildSystemPrompt(accountEquity float64, variant string) string {
 	var sb strings.Builder
@@ -50,7 +60,23 @@ func (e *StrategyEngine) BuildSystemPrompt(accountEquity float64, variant string
 	// is always present, and default to "wait" whenever that stack is missing.
 	// State the contract explicitly to stop the model from stalling on it.
 	sb.WriteString("# 📎 Available Data & Scope\n\n")
-	sb.WriteString("This strategy runs on the exchange and candidate list provided below. Your available inputs are exactly what appears below: raw OHLCV candles, technical indicators (MACD, RSI, EMA), open interest, and funding rate for each candidate. Make your decision solely from these. Do NOT treat the absence of an external signal board or ranking service as an incomplete confirmation stack, and do NOT default to \"wait\" because of it — evaluate each setup on the candles and indicators you are given, and open a position when your confidence threshold and risk/reward are met.\n\n")
+	if LegacyScopeClause {
+		sb.WriteString("This strategy runs on the exchange and candidate list provided below. Your available inputs are exactly what appears below: raw OHLCV candles, technical indicators (MACD, RSI, EMA), open interest, and funding rate for each candidate. Make your decision solely from these. Do NOT treat the absence of an external signal board or ranking service as an incomplete confirmation stack, and do NOT default to \"wait\" because of it — evaluate each setup on the candles and indicators you are given, and open a position when your confidence threshold and risk/reward are met.\n\n")
+	} else {
+		// The retrospective inputs are listed as a second KIND of input rather
+		// than as an exception, so "solely from these" still closes the world.
+		// The original wording enumerated only live market data, which told the
+		// model to ignore the recent-trades, statistics and lessons sections.
+		sb.WriteString("This strategy runs on the exchange and candidate list provided below. Your inputs are exactly two kinds, both fully contained in the message below:\n")
+		sb.WriteString("(1) Live market inputs — raw OHLCV candles, technical indicators (MACD, RSI, EMA), open interest, and funding rate for each candidate.\n")
+		sb.WriteString("(2) Retrospective inputs about this account — recent completed trades, historical trading statistics, and, when present, a `## Learned Lessons` section distilled from this account's own closed trades.\n")
+		// "never as a reason to wait" and the explicit mention of a MISSING
+		// lessons section both exist to protect the original purpose of this
+		// paragraph: stopping models that stall on `wait` when some expected
+		// input is absent. A section that only sometimes exists is a new stall
+		// vector, so its absence is called out as explicitly as the old one.
+		sb.WriteString("Make your decision solely from these two kinds of input. The retrospective inputs are priors about your own past behaviour, not live signals: use them to weight and filter setups you find in (1), never as a substitute for a setup in (1), and never as a reason to wait. Do NOT treat the absence of an external signal board or ranking service — or the absence of any `## Learned Lessons` section — as an incomplete confirmation stack, and do NOT default to \"wait\" because of it — evaluate each setup on the candles and indicators you are given, and open a position when your confidence threshold and risk/reward are met.\n\n")
+	}
 
 	// 2. Trading mode variant
 	writeModeVariant(&sb, variant, zh)
@@ -506,6 +532,40 @@ func (e *StrategyEngine) writeAvailableIndicators(sb *strings.Builder, zh bool) 
 // ============================================================================
 
 // BuildUserPrompt builds User Prompt based on strategy configuration
+// writeLessonsSection renders lessons recalled from this account's own history.
+//
+// The three framing sentences are deliberate and each guards a distinct failure:
+// treating a prior as an order, applying a lesson whose condition does not hold,
+// and letting a lesson appear to soften a hard risk limit. They live in the user
+// prompt beside the data they qualify rather than in the system prompt.
+func (e *StrategyEngine) writeLessonsSection(sb *strings.Builder, ctx *Context) {
+	if ctx == nil || len(ctx.Lessons) == 0 {
+		return
+	}
+
+	sb.WriteString("## Learned Lessons (from your own closed trades)\n")
+	sb.WriteString("Conclusions distilled from THIS account's own closed trades. Treat them as priors, not commands: ")
+	sb.WriteString("apply one only when its WHEN clause matches the data below; ignore any whose condition does not match. ")
+	sb.WriteString("Lessons never override the Hard Constraints or CODE ENFORCED limits above.\n")
+
+	for i, lesson := range ctx.Lessons {
+		scope := lesson.Symbol
+		if scope == "" {
+			scope = "any"
+		}
+		if lesson.Side != "" {
+			scope += "|" + lesson.Side
+		}
+		sb.WriteString(fmt.Sprintf("%d. [%s|%s|conf %.2f|n=%d] %s",
+			i+1, lesson.LessonType, scope, lesson.Confidence, lesson.SupportCount, lesson.Statement))
+		if lesson.AppliesWhen != "" {
+			sb.WriteString(" WHEN: " + lesson.AppliesWhen)
+		}
+		sb.WriteString("\n")
+	}
+	sb.WriteString("\n")
+}
+
 func (e *StrategyEngine) BuildUserPrompt(ctx *Context) string {
 	var sb strings.Builder
 
@@ -614,6 +674,11 @@ func (e *StrategyEngine) BuildUserPrompt(ctx *Context) string {
 		}
 		sb.WriteString("\n")
 	}
+
+	// Lessons learned from this account's own history. Placed after the stats so
+	// it reads as a continuation of the retrospective block, and before the bulky
+	// market data.
+	e.writeLessonsSection(&sb, ctx)
 
 	// Position information
 	if len(ctx.Positions) > 0 {

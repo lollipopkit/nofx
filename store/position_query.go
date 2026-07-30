@@ -119,6 +119,24 @@ func (s *PositionStore) GetFullStatsByTraderFilters(traderIDs []string, traderID
 	return stats, nil
 }
 
+// GetClosedPositionsSince returns positions closed after the given exit time,
+// oldest first. It is the polling source for the learning loop: close writes are
+// scattered across nine exchange packages, but they all land here.
+func (s *PositionStore) GetClosedPositionsSince(traderID string, sinceExitTimeMs int64, limit int) ([]*TraderPosition, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	var positions []*TraderPosition
+	err := s.db.Where("trader_id = ? AND status = ? AND exit_time > ?", traderID, "CLOSED", sinceExitTimeMs).
+		Order("exit_time ASC").
+		Limit(limit).
+		Find(&positions).Error
+	if err != nil {
+		return nil, fmt.Errorf("failed to query closed positions since %d: %w", sinceExitTimeMs, err)
+	}
+	return positions, nil
+}
+
 // RecentTrade recent trade record
 type RecentTrade struct {
 	Symbol       string  `json:"symbol"`

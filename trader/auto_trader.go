@@ -18,6 +18,7 @@ import (
 	"nofx/trader/lighter"
 	"nofx/trader/okx"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -179,6 +180,13 @@ type AutoTrader struct {
 	// intents are tagged with this and bound to the real decision id at the end
 	// of the cycle.
 	currentCycleUID string
+
+	// Reflection runs on its own client so that adjusting its timeout cannot
+	// race with a trading call, and so the two can be tuned independently.
+	reflectClient mcp.AIClient
+	// learningBusy stops the one-minute ticker from stacking reflections: a
+	// single call can take minutes because the client retries with backoff.
+	learningBusy atomic.Bool
 }
 
 // NewAutoTrader creates an automatic trader
@@ -235,6 +243,15 @@ func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*Au
 
 	mcpClient.SetAPIKey(apiKey, customURL, config.CustomModelName)
 	logger.Infof("🤖 [%s] Using %s AI", config.Name, aiModel)
+
+	// A second client for background reflection. Client is lock-free and
+	// CallWithMessages only reads it, but SetTimeout writes HTTPClient.Timeout —
+	// a separate instance removes that sharp edge and allows a different timeout.
+	reflectClient := mcp.NewAIClientByProvider(aiModel)
+	if reflectClient == nil {
+		reflectClient = mcp.New()
+	}
+	reflectClient.SetAPIKey(apiKey, customURL, config.CustomModelName)
 
 	if config.CustomAPIURL != "" || config.CustomModelName != "" {
 		logger.Infof("🔧 [%s] Custom config - URL: %s, Model: %s", config.Name, config.CustomAPIURL, config.CustomModelName)
@@ -368,6 +385,7 @@ func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*Au
 		config:                config,
 		trader:                trader,
 		mcpClient:             mcpClient,
+		reflectClient:         reflectClient,
 		store:                 st,
 		strategyEngine:        strategyEngine,
 		cycleNumber:           cycleNumber,
@@ -432,6 +450,7 @@ func (at *AutoTrader) Run() error {
 
 	// Start drawdown monitoring
 	at.startDrawdownMonitor()
+	at.startLearningLoop()
 
 	// Start Lighter order sync if using Lighter exchange
 	if at.exchange == "lighter" {

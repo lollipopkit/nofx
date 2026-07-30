@@ -19,6 +19,7 @@ const (
 	toolGetCandidates   = "get_candidates"
 	toolGetMarketData   = "get_market_data"
 	toolGetRecentTrades = "get_recent_trades"
+	toolRecallLessons   = "recall_lessons"
 	toolOpenLong        = "open_long"
 	toolOpenShort       = "open_short"
 	toolCloseLong       = "close_long"
@@ -109,6 +110,15 @@ func tradingTools() []mcp.Tool {
 				"limit": map[string]any{"type": "integer", "description": "How many trades to return (default 10, max 50)."},
 			},
 		}),
+		fn(toolRecallLessons, "Recall lessons this account previously distilled from its own closed trades. They are priors about your own past behaviour, not live signals — apply one only when its condition matches the current data.", map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"symbol": map[string]any{
+					"type":        "string",
+					"description": "Optional. Bias recall toward one symbol; omit for general lessons.",
+				},
+			},
+		}),
 		fn(toolOpenLong, "Open a long position. Executes a real order immediately, subject to backend risk limits.", openParams),
 		fn(toolOpenShort, "Open a short position. Executes a real order immediately, subject to backend risk limits.", openParams),
 		fn(toolCloseLong, "Close an existing long position at market.", closeParams),
@@ -164,6 +174,8 @@ func (at *AutoTrader) executeAgentTool(tc mcp.ToolCall, st *agentCycleState) str
 		return at.toolMarketData(raw, st)
 	case toolGetRecentTrades:
 		return at.toolRecentTrades(raw)
+	case toolRecallLessons:
+		return at.toolRecallLessons(raw, st)
 	case toolOpenLong, toolOpenShort, toolCloseLong, toolCloseShort:
 		return at.toolTradeAction(name, raw, st)
 	case toolFinish:
@@ -276,6 +288,81 @@ func (at *AutoTrader) toolRecentTrades(raw string) string {
 		return toolError("failed to read trade history: %v", err)
 	}
 	return toolResult(map[string]any{"trades": trades})
+}
+
+// toolRecallLessons returns lessons distilled from this account's own history.
+//
+// In agent mode recall is pulled rather than pushed: the model asks when it
+// wants context, which keeps the base prompt small and sidesteps the token
+// budgeting the single-shot path needs.
+func (at *AutoTrader) toolRecallLessons(raw string, st *agentCycleState) string {
+	var args struct {
+		Symbol string `json:"symbol"`
+	}
+	_ = json.Unmarshal([]byte(raw), &args)
+
+	if at.store == nil || !at.store.Lesson().Available() {
+		return toolResult(map[string]any{"lessons": []any{}, "note": "no learned lessons yet"})
+	}
+	if at.config.StrategyConfig == nil || !at.config.StrategyConfig.Learning.Enabled {
+		return toolResult(map[string]any{"lessons": []any{}, "note": "learning is disabled for this strategy"})
+	}
+
+	query := at.lessonQueryForContext(st.ctx)
+	if symbol := strings.TrimSpace(args.Symbol); symbol != "" {
+		query.CandidateSymbols = append(query.CandidateSymbols, market.Normalize(symbol))
+	}
+
+	lessons, err := at.store.Lesson().SelectForPrompt(at.id, query)
+	if err != nil {
+		return toolError("failed to recall lessons: %v", err)
+	}
+	if len(lessons) == 0 {
+		return toolResult(map[string]any{"lessons": []any{}, "note": "no learned lessons match this situation yet"})
+	}
+
+	out := make([]map[string]any, 0, len(lessons))
+	ids := make([]int64, 0, len(lessons))
+	for _, lesson := range lessons {
+		ids = append(ids, lesson.ID)
+		out = append(out, map[string]any{
+			"lesson_type":  lesson.LessonType,
+			"symbol":       lesson.Symbol,
+			"side":         lesson.Side,
+			"statement":    lesson.Statement,
+			"applies_when": lesson.AppliesWhen,
+			"confidence":   lesson.Confidence,
+			"observed_n":   lesson.SupportCount,
+		})
+	}
+	if err := at.store.Lesson().MarkInjected(ids); err != nil {
+		at.logWarnf("⚠️ Failed to mark lessons injected: %v", err)
+	}
+
+	return toolResult(map[string]any{
+		"lessons": out,
+		"note":    "Priors from your own closed trades. Apply one only when its applies_when condition matches the data; they never override the hard risk limits.",
+	})
+}
+
+// lessonQueryForContext derives the retrieval facets from the current cycle.
+func (at *AutoTrader) lessonQueryForContext(ctx *kernel.Context) store.LessonQuery {
+	query := store.LessonQuery{}
+	if at.config.StrategyConfig != nil {
+		query.MaxLessons = at.config.StrategyConfig.Learning.MaxLessons
+		query.MaxChars = at.config.StrategyConfig.Learning.MaxChars
+	}
+	if ctx == nil {
+		return query
+	}
+	for _, coin := range ctx.CandidateCoins {
+		query.CandidateSymbols = append(query.CandidateSymbols, coin.Symbol)
+	}
+	for _, pos := range ctx.Positions {
+		query.PositionSymbols = append(query.PositionSymbols, pos.Symbol)
+		query.PositionSides = append(query.PositionSides, pos.Side)
+	}
+	return query
 }
 
 // ── Action tools ────────────────────────────────────────────────────────────

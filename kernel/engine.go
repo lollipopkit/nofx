@@ -76,6 +76,18 @@ type TradingStats struct {
 	MaxDrawdownAbs float64 `json:"max_drawdown_abs"` // Maximum drawdown (USDT), always meaningful
 }
 
+// LessonForPrompt is one recalled lesson as rendered into the prompt.
+type LessonForPrompt struct {
+	ID           int64   `json:"id"`
+	LessonType   string  `json:"lesson_type"`
+	Symbol       string  `json:"symbol"`
+	Side         string  `json:"side"`
+	Statement    string  `json:"statement"`
+	AppliesWhen  string  `json:"applies_when"`
+	Confidence   float64 `json:"confidence"`
+	SupportCount int     `json:"support_count"`
+}
+
 // RecentOrder recently completed order (for AI input)
 type RecentOrder struct {
 	Symbol       string  `json:"symbol"`        // Trading pair
@@ -91,15 +103,18 @@ type RecentOrder struct {
 
 // Context trading context (complete information passed to AI)
 type Context struct {
-	CurrentTime        string                             `json:"current_time"`
-	RuntimeMinutes     int                                `json:"runtime_minutes"`
-	CallCount          int                                `json:"call_count"`
-	Account            AccountInfo                        `json:"account"`
-	Positions          []PositionInfo                     `json:"positions"`
-	CandidateCoins     []CandidateCoin                    `json:"candidate_coins"`
-	PromptVariant      string                             `json:"prompt_variant,omitempty"`
-	TradingStats       *TradingStats                      `json:"trading_stats,omitempty"`
-	RecentOrders       []RecentOrder                      `json:"recent_orders,omitempty"`
+	CurrentTime    string          `json:"current_time"`
+	RuntimeMinutes int             `json:"runtime_minutes"`
+	CallCount      int             `json:"call_count"`
+	Account        AccountInfo     `json:"account"`
+	Positions      []PositionInfo  `json:"positions"`
+	CandidateCoins []CandidateCoin `json:"candidate_coins"`
+	PromptVariant  string          `json:"prompt_variant,omitempty"`
+	TradingStats   *TradingStats   `json:"trading_stats,omitempty"`
+	RecentOrders   []RecentOrder   `json:"recent_orders,omitempty"`
+	// Lessons are retrospective priors distilled from this account's own closed
+	// trades. Empty is the normal state for a new or non-learning trader.
+	Lessons            []LessonForPrompt                  `json:"lessons,omitempty"`
 	MarketDataMap      map[string]*market.Data            `json:"-"`
 	MultiTFMarket      map[string]map[string]*market.Data `json:"-"`
 	OITopDataMap       map[string]*OITopData              `json:"-"`

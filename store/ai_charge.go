@@ -8,13 +8,22 @@ import (
 
 // AICharge represents a single AI call charge record
 type AICharge struct {
-	ID        int64     `gorm:"primaryKey;autoIncrement" json:"id"`
-	TraderID  string    `gorm:"column:trader_id;not null;index:idx_ai_charges_trader" json:"trader_id"`
-	Model     string    `gorm:"column:model;not null" json:"model"`
-	Provider  string    `gorm:"column:provider;not null" json:"provider"`
-	CostUSD   float64   `gorm:"column:cost_usd;not null" json:"cost_usd"`
+	ID       int64   `gorm:"primaryKey;autoIncrement" json:"id"`
+	TraderID string  `gorm:"column:trader_id;not null;index:idx_ai_charges_trader" json:"trader_id"`
+	Model    string  `gorm:"column:model;not null" json:"model"`
+	Provider string  `gorm:"column:provider;not null" json:"provider"`
+	CostUSD  float64 `gorm:"column:cost_usd;not null" json:"cost_usd"`
+	// Purpose separates trading calls from background ones (reflection), so the
+	// cost of learning is visible rather than folded into trading spend.
+	Purpose   string    `gorm:"column:purpose;not null;default:'trading'" json:"purpose"`
 	CreatedAt time.Time `gorm:"autoCreateTime" json:"created_at"`
 }
+
+// AI charge purposes.
+const (
+	AIChargeTrading      = "trading"
+	AIChargeReflectTrade = "reflect_trade"
+)
 
 func (AICharge) TableName() string { return "ai_charges" }
 
@@ -62,12 +71,21 @@ func (s *AIChargeStore) initTables() error {
 
 // Record records a new AI charge
 func (s *AIChargeStore) Record(traderID, model, provider string) error {
+	return s.RecordWithPurpose(traderID, model, provider, AIChargeTrading)
+}
+
+// RecordWithPurpose records a charge and tags what the call was for.
+func (s *AIChargeStore) RecordWithPurpose(traderID, model, provider, purpose string) error {
+	if purpose == "" {
+		purpose = AIChargeTrading
+	}
 	cost := GetModelPrice(model)
 	charge := &AICharge{
 		TraderID: traderID,
 		Model:    model,
 		Provider: provider,
 		CostUSD:  cost,
+		Purpose:  purpose,
 	}
 	return s.db.Create(charge).Error
 }

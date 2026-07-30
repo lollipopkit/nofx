@@ -431,6 +431,18 @@ Returns: {"total_trades":<int>,"winning_trades":<int>,"win_rate":<float>,"total_
 Returns: {"total_trades","win_trades","loss_trades","win_rate","profit_factor","sharpe_ratio","total_pnl","total_fee","avg_win","avg_loss","max_drawdown_pct"}`,
 				s.handleStatisticsFull)
 
+			s.routeWithSchema(protected, "GET", "/lessons", "Lessons this trader distilled from its own closed trades",
+				`Query: ?trader_id=<EXACT trader_id from GET /api/my-traders>&status=<active|shadow|archived, optional>&limit=<int, optional>
+Shadow lessons are on probation and are never shown to the model.`,
+				s.handleListLessons)
+			s.routeWithSchema(protected, "PATCH", "/lessons/:id", "Promote, archive or re-shadow a learned lesson",
+				`Query: ?trader_id=<EXACT trader_id from GET /api/my-traders>
+Body: {"status":"active|shadow|archived"}. Setting active puts a lesson into the prompt before it has accumulated enough evidence on its own.`,
+				s.handleUpdateLesson)
+			s.routeWithSchema(protected, "GET", "/reflections", "Per-trade reflection ledger, including failed attempts",
+				`Query: ?trader_id=<EXACT trader_id from GET /api/my-traders>&limit=<int, optional>`,
+				s.handleListReflections)
+
 		}
 	}
 }
