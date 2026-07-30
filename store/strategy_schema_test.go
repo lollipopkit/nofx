@@ -123,7 +123,7 @@ func TestStrategyConfigNormalizeProductSchemaForLLMLabels(t *testing.T) {
 	}
 }
 
-func TestStrategyConfigNormalizeProductSchemaForVergexSignal(t *testing.T) {
+func TestStrategyConfigNormalizeProductSchemaMigratesLegacyVergexLabelToHyperMain(t *testing.T) {
 	cfg := GetDefaultStrategyConfig("zh")
 	cfg.CoinSource = CoinSourceConfig{
 		SourceType: "Claw402 Vergex signal board",
@@ -131,53 +131,26 @@ func TestStrategyConfigNormalizeProductSchemaForVergexSignal(t *testing.T) {
 
 	cfg.NormalizeProductSchema()
 
-	if cfg.CoinSource.SourceType != "vergex_signal" {
-		t.Fatalf("source_type = %q, want vergex_signal", cfg.CoinSource.SourceType)
+	if cfg.CoinSource.SourceType != "hyper_main" {
+		t.Fatalf("source_type = %q, want hyper_main", cfg.CoinSource.SourceType)
 	}
-	if cfg.CoinSource.VergexLimit != 10 {
-		t.Fatalf("vergex_limit = %d, want 10", cfg.CoinSource.VergexLimit)
+	if !cfg.CoinSource.UseHyperMain {
+		t.Fatalf("use_hyper_main = %v, want true", cfg.CoinSource.UseHyperMain)
 	}
-	if cfg.CoinSource.VergexMarketType != "all" {
-		t.Fatalf("vergex_market_type = %q, want all", cfg.CoinSource.VergexMarketType)
-	}
-	if cfg.CoinSource.VergexChain != "hyperliquid" {
-		t.Fatalf("vergex_chain = %q, want hyperliquid", cfg.CoinSource.VergexChain)
+	if cfg.CoinSource.HyperMainLimit != 30 {
+		t.Fatalf("hyper_main_limit = %d, want 30", cfg.CoinSource.HyperMainLimit)
 	}
 }
 
-func TestStrategyConfigNormalizeProductSchemaForVergexSignalLimits(t *testing.T) {
-	t.Run("dynamic board keeps the one built-in strategy candidate depth", func(t *testing.T) {
-		cfg := GetDefaultStrategyConfig("zh")
-		cfg.CoinSource = CoinSourceConfig{
-			SourceType:    "vergex_signal",
-			VergexLimit:   1,
-			StaticCoins:   nil,
-			VergexChain:   "hyperliquid",
-			VergexLiqBand: "",
-		}
+func TestStrategyConfigNormalizeProductSchemaForHyperMainLimit(t *testing.T) {
+	cfg := GetDefaultStrategyConfig("zh")
+	cfg.CoinSource = CoinSourceConfig{
+		SourceType: "hyper_main",
+	}
 
-		cfg.NormalizeProductSchema()
+	cfg.NormalizeProductSchema()
 
-		if cfg.CoinSource.VergexLimit != 10 {
-			t.Fatalf("vergex_limit = %d, want 10", cfg.CoinSource.VergexLimit)
-		}
-	})
-
-	t.Run("manual picks keep selected count", func(t *testing.T) {
-		cfg := GetDefaultStrategyConfig("zh")
-		cfg.CoinSource = CoinSourceConfig{
-			SourceType:  "vergex_signal",
-			VergexLimit: 1,
-			StaticCoins: []string{"xyz:nvda", "XYZ:AAPL"},
-		}
-
-		cfg.NormalizeProductSchema()
-
-		if cfg.CoinSource.VergexLimit != 2 {
-			t.Fatalf("vergex_limit = %d, want 2", cfg.CoinSource.VergexLimit)
-		}
-		if got := cfg.CoinSource.StaticCoins; len(got) != 2 || got[0] != "XYZ:NVDA" || got[1] != "XYZ:AAPL" {
-			t.Fatalf("static_coins = %+v, want normalized xyz symbols", got)
-		}
-	})
+	if cfg.CoinSource.HyperMainLimit != 30 {
+		t.Fatalf("hyper_main_limit = %d, want 30 (default fill)", cfg.CoinSource.HyperMainLimit)
+	}
 }

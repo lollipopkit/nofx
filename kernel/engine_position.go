@@ -10,6 +10,17 @@ import (
 // Decision Validation
 // ============================================================================
 
+// ValidateDecision applies the same validation and clamping to a single decision
+// that the single-shot path applies to a parsed decision list.
+//
+// It exists so the agent loop's action tools go through byte-identical checks
+// rather than a second, drifting copy: the tool path must not be a way around
+// the leverage and position-value caps. Note that it CLAMPS in place (e.g.
+// excess leverage is lowered to the cap) as well as rejecting.
+func ValidateDecision(d *Decision, accountEquity float64, btcEthLeverage, altcoinLeverage int, btcEthPosRatio, altcoinPosRatio float64) error {
+	return validateDecision(d, accountEquity, btcEthLeverage, altcoinLeverage, btcEthPosRatio, altcoinPosRatio)
+}
+
 func validateDecisions(decisions []Decision, accountEquity float64, btcEthLeverage, altcoinLeverage int, btcEthPosRatio, altcoinPosRatio float64) error {
 	for i := range decisions {
 		if err := validateDecision(&decisions[i], accountEquity, btcEthLeverage, altcoinLeverage, btcEthPosRatio, altcoinPosRatio); err != nil {

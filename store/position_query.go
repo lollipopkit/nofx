@@ -19,6 +19,12 @@ type TraderStats struct {
 	AvgWin         float64 `json:"avg_win"`
 	AvgLoss        float64 `json:"avg_loss"`
 	MaxDrawdownPct float64 `json:"max_drawdown_pct"`
+	// MaxDrawdownAbs is the peak-to-trough drop of the cumulative PnL curve. It
+	// needs no baseline, so unlike MaxDrawdownPct it is always meaningful.
+	MaxDrawdownAbs float64 `json:"max_drawdown_abs"`
+	// StartingEquity is the baseline used for MaxDrawdownPct, exposed so callers
+	// can tell "no drawdown" apart from "no baseline". 0 means unknown.
+	StartingEquity float64 `json:"starting_equity"`
 }
 
 // GetPositionStats gets position statistics
@@ -106,10 +112,29 @@ func (s *PositionStore) GetFullStatsByTraderFilters(traderIDs []string, traderID
 		stats.SharpeRatio = calculateSharpeRatioFromPnls(pnls)
 	}
 	if len(pnls) > 0 {
-		stats.MaxDrawdownPct = calculateMaxDrawdownFromPnls(pnls)
+		stats.StartingEquity = s.resolveStartingEquity(traderIDs)
+		stats.MaxDrawdownPct, stats.MaxDrawdownAbs = calculateMaxDrawdownFromPnls(pnls, stats.StartingEquity)
 	}
 
 	return stats, nil
+}
+
+// GetClosedPositionsSince returns positions closed after the given exit time,
+// oldest first. It is the polling source for the learning loop: close writes are
+// scattered across nine exchange packages, but they all land here.
+func (s *PositionStore) GetClosedPositionsSince(traderID string, sinceExitTimeMs int64, limit int) ([]*TraderPosition, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	var positions []*TraderPosition
+	err := s.db.Where("trader_id = ? AND status = ? AND exit_time > ?", traderID, "CLOSED", sinceExitTimeMs).
+		Order("exit_time ASC").
+		Limit(limit).
+		Find(&positions).Error
+	if err != nil {
+		return nil, fmt.Errorf("failed to query closed positions since %d: %w", sinceExitTimeMs, err)
+	}
+	return positions, nil
 }
 
 // RecentTrade recent trade record
@@ -127,8 +152,15 @@ type RecentTrade struct {
 
 // GetRecentTrades gets recent closed trades
 func (s *PositionStore) GetRecentTrades(traderID string, limit int) ([]RecentTrade, error) {
+	return s.GetRecentTradesByTraderFilters([]string{traderID}, nil, limit)
+}
+
+// GetRecentTradesByTraderFilters gets recent closed trades across a trader's
+// historical IDs. Kept in sync with GetClosedPositionsByTraderFilters so that
+// what the AI is shown and what the dashboard shows come from the same rows.
+func (s *PositionStore) GetRecentTradesByTraderFilters(traderIDs []string, traderIDPatterns []string, limit int) ([]RecentTrade, error) {
 	var positions []TraderPosition
-	err := s.db.Where("trader_id = ? AND status = ?", traderID, "CLOSED").
+	err := s.closedPositionsByTraderFilters(traderIDs, traderIDPatterns).
 		Order("exit_time DESC").
 		Limit(limit).
 		Find(&positions).Error
@@ -192,31 +224,79 @@ func calculateSharpeRatioFromPnls(pnls []float64) float64 {
 	return mean / stdDev
 }
 
-// calculateMaxDrawdownFromPnls calculates maximum drawdown
-func calculateMaxDrawdownFromPnls(pnls []float64) float64 {
+// calculateMaxDrawdownFromPnls calculates maximum drawdown, both as an absolute
+// peak-to-trough amount and as a percentage of startingEquity.
+//
+// The absolute figure needs no baseline and is therefore always correct. The
+// percentage is only meaningful when startingEquity reflects the account: pass 0
+// when it cannot be determined and the percentage is reported as 0 rather than
+// as a number derived from a made-up baseline.
+func calculateMaxDrawdownFromPnls(pnls []float64, startingEquity float64) (maxDDPct float64, maxDDAbs float64) {
 	if len(pnls) == 0 {
-		return 0
+		return 0, 0
 	}
 
-	const startingEquity = 10000.0
 	equity := startingEquity
 	peak := startingEquity
-	var maxDD float64
 
 	for _, pnl := range pnls {
 		equity += pnl
 		if equity > peak {
 			peak = equity
 		}
+		if drop := peak - equity; drop > maxDDAbs {
+			maxDDAbs = drop
+		}
 		if peak > 0 {
 			dd := (peak - equity) / peak * 100
-			if dd > maxDD {
-				maxDD = dd
+			if dd > maxDDPct {
+				maxDDPct = dd
 			}
 		}
 	}
 
-	return maxDD
+	if startingEquity <= 0 {
+		return 0, maxDDAbs
+	}
+	return maxDDPct, maxDDAbs
+}
+
+// resolveStartingEquity finds the baseline for percentage drawdown.
+//
+// Order of preference: the trader's recorded initial balance (authoritative —
+// it is either user-set or auto-detected from the exchange, and is what the
+// dashboard displays), then the earliest equity snapshot. If neither is
+// available it returns 0, which suppresses the percentage instead of inventing
+// a baseline.
+//
+// When several trader IDs are merged (successive Autopilot incarnations) the
+// baseline is that of the first one, which makes the percentage approximate.
+func (s *PositionStore) resolveStartingEquity(traderIDs []string) float64 {
+	for _, traderID := range traderIDs {
+		traderID = strings.TrimSpace(traderID)
+		if traderID == "" {
+			continue
+		}
+
+		var initialBalance float64
+		if err := s.db.Table("traders").
+			Select("initial_balance").
+			Where("id = ?", traderID).
+			Scan(&initialBalance).Error; err == nil && initialBalance > 0 {
+			return initialBalance
+		}
+
+		var earliestEquity float64
+		if err := s.db.Table("trader_equity_snapshots").
+			Select("total_equity").
+			Where("trader_id = ?", traderID).
+			Order("timestamp ASC").
+			Limit(1).
+			Scan(&earliestEquity).Error; err == nil && earliestEquity > 0 {
+			return earliestEquity
+		}
+	}
+	return 0
 }
 
 // SymbolStats per-symbol trading statistics

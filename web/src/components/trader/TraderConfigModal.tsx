@@ -406,35 +406,30 @@ export function TraderConfigModal({
                                 ? 'Fixed US stocks'
                                 : 'Fixed US stocks'
                               : aiConfig.coin_source.source_type ===
-                                  'vergex_signal'
+                                  'hyper_rank'
                                 ? language === 'zh'
-                                  ? 'Vergex signal board'
-                                  : 'Vergex signal board'
+                                  ? 'Hyperliquid dynamic ranking'
+                                  : 'Hyperliquid dynamic ranking'
                                 : aiConfig.coin_source.source_type ===
-                                    'hyper_rank'
+                                    'hyper_all'
                                   ? language === 'zh'
-                                    ? 'Claw402 board'
-                                    : 'Claw402 board'
+                                    ? 'Hyperliquid all markets'
+                                    : 'Hyperliquid all markets'
                                   : aiConfig.coin_source.source_type ===
-                                      'hyper_all'
+                                      'hyper_main'
                                     ? language === 'zh'
-                                      ? 'Hyperliquid all markets'
-                                      : 'Hyperliquid all markets'
+                                      ? 'Hyperliquid main markets'
+                                      : 'Hyperliquid main markets'
                                     : aiConfig.coin_source.source_type ===
-                                        'hyper_main'
-                                      ? language === 'zh'
-                                        ? 'Hyperliquid main markets'
-                                        : 'Hyperliquid main markets'
+                                        'ai500'
+                                      ? 'AI500'
                                       : aiConfig.coin_source.source_type ===
-                                          'ai500'
-                                        ? 'AI500'
+                                          'oi_top'
+                                        ? 'OI Top'
                                         : aiConfig.coin_source.source_type ===
-                                            'oi_top'
-                                          ? 'OI Top'
-                                          : aiConfig.coin_source.source_type ===
-                                              'oi_low'
-                                            ? 'OI Low'
-                                            : '-'}
+                                            'oi_low'
+                                          ? 'OI Low'
+                                          : '-'}
                           </div>
                           <div>
                             {t('marginLimit', language)}:{' '}

@@ -178,25 +178,22 @@ export function ModelConfigModal({
             />
           )}
 
-          {/* Step 1: Configure — Standard Providers (non-claw402) */}
-          {(currentStep === 1 || editingModelId) &&
-            selectedModel &&
-            selectedModel.provider !== 'claw402' &&
-            selectedModel.id !== 'claw402' && (
-              <StandardProviderConfigForm
-                selectedModel={selectedModel}
-                apiKey={apiKey}
-                baseUrl={baseUrl}
-                modelName={modelName}
-                editingModelId={editingModelId}
-                onApiKeyChange={setApiKey}
-                onBaseUrlChange={setBaseUrl}
-                onModelNameChange={setModelName}
-                onBack={handleBack}
-                onSubmit={handleSubmit}
-                language={language}
-              />
-            )}
+          {/* Step 1: Configure — Standard Providers */}
+          {(currentStep === 1 || editingModelId) && selectedModel && (
+            <StandardProviderConfigForm
+              selectedModel={selectedModel}
+              apiKey={apiKey}
+              baseUrl={baseUrl}
+              modelName={modelName}
+              editingModelId={editingModelId}
+              onApiKeyChange={setApiKey}
+              onBaseUrlChange={setBaseUrl}
+              onModelNameChange={setModelName}
+              onBack={handleBack}
+              onSubmit={handleSubmit}
+              language={language}
+            />
+          )}
         </div>
       </div>
     </div>
@@ -226,10 +223,7 @@ function ModelSelectionStep({
 
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
         {availableModels
-          .filter(
-            (m) =>
-              !m.provider?.startsWith('blockrun') && m.provider !== 'claw402'
-          )
+          .filter((m) => !m.provider?.startsWith('blockrun'))
           .map((model) => (
             <ModelCard
               key={model.id}

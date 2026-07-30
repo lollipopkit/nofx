@@ -80,19 +80,28 @@ type PositionSnapshot struct {
 
 // DecisionAction decision action
 type DecisionAction struct {
-	Action     string    `json:"action"`
-	Symbol     string    `json:"symbol"`
-	Quantity   float64   `json:"quantity"`
-	Leverage   int       `json:"leverage"`
-	Price      float64   `json:"price"`
-	StopLoss   float64   `json:"stop_loss,omitempty"`   // Stop loss price
-	TakeProfit float64   `json:"take_profit,omitempty"` // Take profit price
-	Confidence int       `json:"confidence,omitempty"`  // AI confidence (0-100)
-	Reasoning  string    `json:"reasoning,omitempty"`   // Brief reasoning
-	OrderID    int64     `json:"order_id"`
-	Timestamp  time.Time `json:"timestamp"`
-	Success    bool      `json:"success"`
-	Error      string    `json:"error"`
+	Action     string  `json:"action"`
+	Symbol     string  `json:"symbol"`
+	Quantity   float64 `json:"quantity"`
+	Leverage   int     `json:"leverage"`
+	Price      float64 `json:"price"`
+	StopLoss   float64 `json:"stop_loss,omitempty"`   // Stop loss price
+	TakeProfit float64 `json:"take_profit,omitempty"` // Take profit price
+	Confidence int     `json:"confidence,omitempty"`  // AI confidence (0-100)
+	Reasoning  string  `json:"reasoning,omitempty"`   // Brief reasoning
+	// Deprecated: exchanges that return string order ids (OKX, Hyperliquid,
+	// Bybit, Gate) leave this permanently 0. Use ExchangeOrderID instead.
+	OrderID   int64     `json:"order_id"`
+	Timestamp time.Time `json:"timestamp"`
+	Success   bool      `json:"success"`
+	Error     string    `json:"error"`
+
+	// ActionIndex is this action's position in DecisionRecord.Decisions. It is
+	// mirrored onto decision_trade_intents so a fill can be traced back to the
+	// exact reasoning text that produced it.
+	ActionIndex     int    `json:"action_index"`
+	IntentID        int64  `json:"intent_id,omitempty"`
+	ExchangeOrderID string `json:"exchange_order_id,omitempty"`
 }
 
 // Statistics statistics information
@@ -182,6 +191,23 @@ func (s *DecisionStore) LogDecision(record *DecisionRecord) error {
 }
 
 // GetLatestRecords gets the latest N records for specified trader (sorted by time in ascending order: old to new)
+// GetRecordByID loads a single decision record. Used by the learning loop to
+// recover what the model believed when it opened a position.
+func (s *DecisionStore) GetRecordByID(traderID string, id int64) (*DecisionRecord, error) {
+	if id == 0 {
+		return nil, nil
+	}
+	var row DecisionRecordDB
+	err := s.db.Where("id = ? AND trader_id = ?", id, traderID).First(&row).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get decision record %d: %w", id, err)
+	}
+	return row.toRecord(), nil
+}
+
 func (s *DecisionStore) GetLatestRecords(traderID string, n int) ([]*DecisionRecord, error) {
 	var dbRecords []*DecisionRecordDB
 	err := s.db.Where("trader_id = ?", traderID).

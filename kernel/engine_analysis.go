@@ -42,13 +42,19 @@ func GetFullDecision(ctx *Context, mcpClient mcp.AIClient) (*FullDecision, error
 }
 
 // GetFullDecisionWithStrategy uses StrategyEngine to get AI decision (unified prompt generation)
-func GetFullDecisionWithStrategy(ctx *Context, mcpClient mcp.AIClient, engine *StrategyEngine, variant string) (*FullDecision, error) {
+// PrepareContext fills in everything the prompt builders read but the caller
+// does not supply: market data for each candidate, the open-interest ranking,
+// and the removal of candidates that returned no data.
+//
+// It must run before BuildUserPrompt. Skipping it does not fail loudly — it
+// produces a prompt containing an empty market snapshot, which reads to the
+// model as "there is nothing to trade".
+func PrepareContext(ctx *Context, mcpClient mcp.AIClient, engine *StrategyEngine) error {
 	if ctx == nil {
-		return nil, fmt.Errorf("context is nil")
+		return fmt.Errorf("context is nil")
 	}
 	if engine == nil {
-		defaultConfig := store.GetDefaultStrategyConfig("en")
-		engine = NewStrategyEngine(&defaultConfig)
+		return fmt.Errorf("strategy engine is nil")
 	}
 
 	// Clamp strategy limits to prevent token overflow
@@ -70,7 +76,7 @@ func GetFullDecisionWithStrategy(ctx *Context, mcpClient mcp.AIClient, engine *S
 	if estimate.Total > contextLimit {
 		logger.Errorf("🚫 Token estimate %d exceeds %s context limit %d — blocking analysis",
 			estimate.Total, providerName, contextLimit)
-		return nil, fmt.Errorf("estimated %d tokens exceeds model context limit of %d; reduce coins, timeframes, or K-line count",
+		return fmt.Errorf("estimated %d tokens exceeds model context limit of %d; reduce coins, timeframes, or K-line count",
 			estimate.Total, contextLimit)
 	}
 	if estimate.Total*100/contextLimit >= 80 {
@@ -81,11 +87,10 @@ func GetFullDecisionWithStrategy(ctx *Context, mcpClient mcp.AIClient, engine *S
 	// 1. Fetch market data using strategy config
 	if len(ctx.MarketDataMap) == 0 {
 		if err := fetchMarketDataWithStrategy(ctx, engine); err != nil {
-			return nil, fmt.Errorf("failed to fetch market data: %w", err)
+			return fmt.Errorf("failed to fetch market data: %w", err)
 		}
 	}
 	pruneCandidateCoinsWithoutMarketData(ctx)
-	enrichVergexDataWithStrategy(ctx, engine)
 
 	// Ensure OITopDataMap is initialized
 	if ctx.OITopDataMap == nil {
@@ -101,6 +106,22 @@ func GetFullDecisionWithStrategy(ctx *Context, mcpClient mcp.AIClient, engine *S
 				}
 			}
 		}
+	}
+
+	return nil
+}
+
+func GetFullDecisionWithStrategy(ctx *Context, mcpClient mcp.AIClient, engine *StrategyEngine, variant string) (*FullDecision, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("context is nil")
+	}
+	if engine == nil {
+		defaultConfig := store.GetDefaultStrategyConfig("en")
+		engine = NewStrategyEngine(&defaultConfig)
+	}
+
+	if err := PrepareContext(ctx, mcpClient, engine); err != nil {
+		return nil, err
 	}
 
 	// 2. Build System Prompt using strategy engine
@@ -143,30 +164,6 @@ func GetFullDecisionWithStrategy(ctx *Context, mcpClient mcp.AIClient, engine *S
 	return decision, nil
 }
 
-func enrichVergexDataWithStrategy(ctx *Context, engine *StrategyEngine) {
-	if ctx == nil || engine == nil || ctx.VergexDataMap != nil {
-		return
-	}
-	if engine.GetConfig().CoinSource.SourceType != "vergex_signal" {
-		return
-	}
-	symbolSet := make(map[string]bool)
-	symbols := make([]string, 0, len(ctx.CandidateCoins)+len(ctx.Positions))
-	for _, coin := range ctx.CandidateCoins {
-		if !symbolSet[coin.Symbol] {
-			symbolSet[coin.Symbol] = true
-			symbols = append(symbols, coin.Symbol)
-		}
-	}
-	for _, pos := range ctx.Positions {
-		if !symbolSet[pos.Symbol] {
-			symbolSet[pos.Symbol] = true
-			symbols = append(symbols, pos.Symbol)
-		}
-	}
-	ctx.VergexDataMap = engine.FetchVergexDataBatch(nil, symbols)
-}
-
 // ============================================================================
 // Market Data Fetching
 // ============================================================================
@@ -202,7 +199,7 @@ func fetchMarketDataWithStrategy(ctx *Context, engine *StrategyEngine) error {
 
 	// 1. First fetch data for position coins (must fetch)
 	for _, pos := range ctx.Positions {
-		data, err := market.GetWithTimeframes(pos.Symbol, timeframes, primaryTimeframe, klineCount)
+		data, err := market.GetWithTimeframes(pos.Symbol, timeframes, primaryTimeframe, klineCount, ctx.Exchange)
 		if err != nil {
 			logger.Infof("⚠️  Failed to fetch market data for position %s: %v", pos.Symbol, err)
 			continue
@@ -223,16 +220,20 @@ func fetchMarketDataWithStrategy(ctx *Context, engine *StrategyEngine) error {
 			continue
 		}
 
-		data, err := market.GetWithTimeframes(coin.Symbol, timeframes, primaryTimeframe, klineCount)
+		data, err := market.GetWithTimeframes(coin.Symbol, timeframes, primaryTimeframe, klineCount, ctx.Exchange)
 		if err != nil {
 			logger.Infof("⚠️  Failed to fetch market data for %s: %v", coin.Symbol, err)
 			continue
 		}
 
-		// Liquidity filter (skip for xyz dex assets - they don't have OI data from Binance)
+		// Liquidity filter (skip for xyz dex assets - they don't have OI data).
+		// Only enforce the threshold when we actually have a positive OI reading:
+		// a zero/missing OI means the data source was unavailable, not that the
+		// coin is illiquid, so we must not drop the candidate on missing data.
 		isExistingPosition := positionSymbols[coin.Symbol]
 		isXyzAsset := market.IsXyzDexAsset(coin.Symbol)
-		if !isExistingPosition && !isXyzAsset && data.OpenInterest != nil && data.CurrentPrice > 0 {
+		hasOIReading := data.OpenInterest != nil && data.OpenInterest.Latest > 0
+		if !isExistingPosition && !isXyzAsset && hasOIReading && data.CurrentPrice > 0 {
 			oiValue := data.OpenInterest.Latest * data.CurrentPrice
 			oiValueInMillions := oiValue / 1_000_000
 			if oiValueInMillions < minOIThresholdMillions {
@@ -240,6 +241,8 @@ func fetchMarketDataWithStrategy(ctx *Context, engine *StrategyEngine) error {
 					coin.Symbol, oiValueInMillions, minOIThresholdMillions)
 				continue
 			}
+		} else if !isExistingPosition && !isXyzAsset && !hasOIReading {
+			logger.Infof("ℹ️  %s OI data unavailable, skipping liquidity filter (keeping candidate)", coin.Symbol)
 		}
 
 		ctx.MarketDataMap[coin.Symbol] = data

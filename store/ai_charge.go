@@ -8,13 +8,23 @@ import (
 
 // AICharge represents a single AI call charge record
 type AICharge struct {
-	ID        int64     `gorm:"primaryKey;autoIncrement" json:"id"`
-	TraderID  string    `gorm:"column:trader_id;not null;index:idx_ai_charges_trader" json:"trader_id"`
-	Model     string    `gorm:"column:model;not null" json:"model"`
-	Provider  string    `gorm:"column:provider;not null" json:"provider"`
-	CostUSD   float64   `gorm:"column:cost_usd;not null" json:"cost_usd"`
+	ID       int64   `gorm:"primaryKey;autoIncrement" json:"id"`
+	TraderID string  `gorm:"column:trader_id;not null;index:idx_ai_charges_trader" json:"trader_id"`
+	Model    string  `gorm:"column:model;not null" json:"model"`
+	Provider string  `gorm:"column:provider;not null" json:"provider"`
+	CostUSD  float64 `gorm:"column:cost_usd;not null" json:"cost_usd"`
+	// Purpose separates trading calls from background ones (reflection), so the
+	// cost of learning is visible rather than folded into trading spend.
+	Purpose   string    `gorm:"column:purpose;not null;default:'trading'" json:"purpose"`
 	CreatedAt time.Time `gorm:"autoCreateTime" json:"created_at"`
 }
+
+// AI charge purposes.
+const (
+	AIChargeTrading      = "trading"
+	AIChargeReflectTrade = "reflect_trade"
+	AIChargeReflectBatch = "reflect_batch"
+)
 
 func (AICharge) TableName() string { return "ai_charges" }
 
@@ -62,12 +72,21 @@ func (s *AIChargeStore) initTables() error {
 
 // Record records a new AI charge
 func (s *AIChargeStore) Record(traderID, model, provider string) error {
+	return s.RecordWithPurpose(traderID, model, provider, AIChargeTrading)
+}
+
+// RecordWithPurpose records a charge and tags what the call was for.
+func (s *AIChargeStore) RecordWithPurpose(traderID, model, provider, purpose string) error {
+	if purpose == "" {
+		purpose = AIChargeTrading
+	}
 	cost := GetModelPrice(model)
 	charge := &AICharge{
 		TraderID: traderID,
 		Model:    model,
 		Provider: provider,
 		CostUSD:  cost,
+		Purpose:  purpose,
 	}
 	return s.db.Create(charge).Error
 }
@@ -147,23 +166,4 @@ func applyPeriodFilter(query *gorm.DB, period string) *gorm.DB {
 		start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 		return query.Where("created_at >= ?", start)
 	}
-}
-
-// IsClaw402Config checks if a trader config uses claw402 payment provider
-func IsClaw402Config(aiModel string) bool {
-	return aiModel == "claw402"
-}
-
-// EstimateRunway estimates how many days the given USDC balance will last
-func EstimateRunway(usdcBalance float64, modelName string, scanIntervalMinutes int) (dailyCost float64, runwayDays float64) {
-	if scanIntervalMinutes <= 0 {
-		scanIntervalMinutes = 15
-	}
-	callsPerDay := float64(24*60) / float64(scanIntervalMinutes)
-	pricePerCall := GetModelPrice(modelName)
-	dailyCost = callsPerDay * pricePerCall
-	if dailyCost > 0 && usdcBalance > 0 {
-		runwayDays = usdcBalance / dailyCost
-	}
-	return dailyCost, runwayDays
 }

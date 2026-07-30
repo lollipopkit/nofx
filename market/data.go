@@ -110,15 +110,15 @@ func GetWithExchange(symbol, exchange string) (*Data, error) {
 		}
 	}
 
-	// Get OI data
-	oiData, err := getOpenInterestData(symbol)
+	// Get OI data from the trader's own exchange
+	oiData, err := getOpenInterestData(symbol, exchange)
 	if err != nil {
 		// OI failure doesn't affect overall result, use default values
 		oiData = &OIData{Latest: 0, Average: 0}
 	}
 
-	// Get Funding Rate
-	fundingRate, _ := getFundingRate(symbol)
+	// Get Funding Rate from the trader's own exchange
+	fundingRate, _ := getFundingRate(symbol, exchange)
 
 	// Calculate intraday series data
 	intradayData := calculateIntradaySeries(klines3m)
@@ -145,8 +145,14 @@ func GetWithExchange(symbol, exchange string) (*Data, error) {
 // timeframes: list of timeframes, e.g. ["5m", "15m", "1h", "4h"]
 // primaryTimeframe: primary timeframe (used for calculating current indicators), defaults to timeframes[0]
 // count: number of K-lines for each timeframe
-func GetWithTimeframes(symbol string, timeframes []string, primaryTimeframe string, count int) (*Data, error) {
+func GetWithTimeframes(symbol string, timeframes []string, primaryTimeframe string, count int, exchange ...string) (*Data, error) {
 	symbol = Normalize(symbol)
+
+	// Select the market-data source exchange (defaults to Binance for backward compatibility)
+	ex := "binance"
+	if len(exchange) > 0 && exchange[0] != "" {
+		ex = strings.ToLower(exchange[0])
+	}
 
 	if len(timeframes) == 0 {
 		return nil, fmt.Errorf("at least one timeframe is required")
@@ -189,8 +195,8 @@ func GetWithTimeframes(symbol string, timeframes []string, primaryTimeframe stri
 				continue
 			}
 		} else {
-			// Use CoinAnk for regular crypto assets (default to Binance)
-			klines, err = getKlinesFromCoinAnk(symbol, tf, "binance", 200)
+			// Use CoinAnk for regular crypto assets, on the trader's own exchange
+			klines, err = getKlinesFromCoinAnk(symbol, tf, ex, 200)
 			if err != nil {
 				logger.Infof("⚠️ Failed to get %s %s K-line from CoinAnk: %v", symbol, tf, err)
 				continue
@@ -233,14 +239,14 @@ func GetWithTimeframes(symbol string, timeframes []string, primaryTimeframe stri
 	priceChange1h := calculatePriceChangeByBars(primaryKlines, primaryTimeframe, 60)  // 1 hour
 	priceChange4h := calculatePriceChangeByBars(primaryKlines, primaryTimeframe, 240) // 4 hours
 
-	// Get OI data
-	oiData, err := getOpenInterestData(symbol)
+	// Get OI data from the trader's own exchange
+	oiData, err := getOpenInterestData(symbol, ex)
 	if err != nil {
 		oiData = &OIData{Latest: 0, Average: 0}
 	}
 
-	// Get Funding Rate
-	fundingRate, _ := getFundingRate(symbol)
+	// Get Funding Rate from the trader's own exchange
+	fundingRate, _ := getFundingRate(symbol, ex)
 
 	return &Data{
 		Symbol:        symbol,
@@ -256,8 +262,18 @@ func GetWithTimeframes(symbol string, timeframes []string, primaryTimeframe stri
 	}, nil
 }
 
-// getOpenInterestData retrieves OI data
-func getOpenInterestData(symbol string) (*OIData, error) {
+// getOpenInterestData retrieves OI data (in base-coin units) from the trader's exchange.
+func getOpenInterestData(symbol, exchange string) (*OIData, error) {
+	switch strings.ToLower(exchange) {
+	case "okx":
+		return getOpenInterestOKX(symbol)
+	default:
+		return getOpenInterestBinance(symbol)
+	}
+}
+
+// getOpenInterestBinance retrieves OI from Binance USDT-M futures.
+func getOpenInterestBinance(symbol string) (*OIData, error) {
 	url := fmt.Sprintf("https://fapi.binance.com/fapi/v1/openInterest?symbol=%s", symbol)
 
 	apiClient := NewAPIClient()
@@ -290,11 +306,74 @@ func getOpenInterestData(symbol string) (*OIData, error) {
 	}, nil
 }
 
+// getOpenInterestOKX retrieves OI from OKX perpetual swaps via the public
+// endpoint (no auth). oiCcy is the open interest expressed in base coins,
+// matching the Binance openInterest semantics used by the liquidity filter.
+func getOpenInterestOKX(symbol string) (*OIData, error) {
+	instID := okxSwapInstID(symbol)
+	url := fmt.Sprintf("https://www.okx.com/api/v5/public/open-interest?instId=%s", instID)
+
+	apiClient := NewAPIClient()
+	resp, err := apiClient.client.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+
+	var result struct {
+		Code string `json:"code"`
+		Msg  string `json:"msg"`
+		Data []struct {
+			InstID string `json:"instId"`
+			OI     string `json:"oi"`    // OI in contracts
+			OICcy  string `json:"oiCcy"` // OI in base currency (coins)
+		} `json:"data"`
+	}
+
+	if err := json.Unmarshal(body, &result); err != nil {
+		return nil, err
+	}
+	if len(result.Data) == 0 {
+		return nil, fmt.Errorf("okx open-interest empty for %s (code=%s msg=%s)", instID, result.Code, result.Msg)
+	}
+
+	oi, _ := strconv.ParseFloat(result.Data[0].OICcy, 64)
+
+	return &OIData{
+		Latest:  oi,
+		Average: oi * 0.999, // Approximate average
+	}, nil
+}
+
+// okxSwapInstID converts a Binance-style symbol (e.g. BTCUSDT) into an OKX
+// perpetual-swap instId (e.g. BTC-USDT-SWAP).
+func okxSwapInstID(symbol string) string {
+	s := strings.ToUpper(symbol)
+	for _, quote := range []string{"USDT", "USDC", "USD"} {
+		if strings.HasSuffix(s, quote) && len(s) > len(quote) {
+			return s[:len(s)-len(quote)] + "-" + quote + "-SWAP"
+		}
+	}
+	return s
+}
+
 // getFundingRate retrieves funding rate (optimized: uses 1-hour cache)
-func getFundingRate(symbol string) (float64, error) {
+func getFundingRate(symbol, exchange string) (float64, error) {
+	ex := strings.ToLower(exchange)
+	if ex == "" {
+		ex = "binance"
+	}
+	// Cache key is namespaced by exchange so different venues don't collide.
+	cacheKey := ex + ":" + symbol
+
 	// Check cache (1-hour validity)
 	// Funding Rate only updates every 8 hours, 1-hour cache is very reasonable
-	if cached, ok := fundingRateMap.Load(symbol); ok {
+	if cached, ok := fundingRateMap.Load(cacheKey); ok {
 		cache := cached.(*FundingRateCache)
 		if time.Since(cache.UpdatedAt) < frCacheTTL {
 			// Cache hit, return directly
@@ -302,7 +381,29 @@ func getFundingRate(symbol string) (float64, error) {
 		}
 	}
 
-	// Cache expired or doesn't exist, call API
+	var rate float64
+	var err error
+	switch ex {
+	case "okx":
+		rate, err = fetchFundingRateOKX(symbol)
+	default:
+		rate, err = fetchFundingRateBinance(symbol)
+	}
+	if err != nil {
+		return 0, err
+	}
+
+	// Update cache
+	fundingRateMap.Store(cacheKey, &FundingRateCache{
+		Rate:      rate,
+		UpdatedAt: time.Now(),
+	})
+
+	return rate, nil
+}
+
+// fetchFundingRateBinance reads the last funding rate from Binance USDT-M futures.
+func fetchFundingRateBinance(symbol string) (float64, error) {
 	url := fmt.Sprintf("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=%s", symbol)
 
 	apiClient := NewAPIClient()
@@ -332,13 +433,44 @@ func getFundingRate(symbol string) (float64, error) {
 	}
 
 	rate, _ := strconv.ParseFloat(result.LastFundingRate, 64)
+	return rate, nil
+}
 
-	// Update cache
-	fundingRateMap.Store(symbol, &FundingRateCache{
-		Rate:      rate,
-		UpdatedAt: time.Now(),
-	})
+// fetchFundingRateOKX reads the current funding rate from OKX perpetual swaps
+// via the public endpoint (no auth).
+func fetchFundingRateOKX(symbol string) (float64, error) {
+	instID := okxSwapInstID(symbol)
+	url := fmt.Sprintf("https://www.okx.com/api/v5/public/funding-rate?instId=%s", instID)
 
+	apiClient := NewAPIClient()
+	resp, err := apiClient.client.Get(url)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return 0, err
+	}
+
+	var result struct {
+		Code string `json:"code"`
+		Msg  string `json:"msg"`
+		Data []struct {
+			InstID      string `json:"instId"`
+			FundingRate string `json:"fundingRate"`
+		} `json:"data"`
+	}
+
+	if err := json.Unmarshal(body, &result); err != nil {
+		return 0, err
+	}
+	if len(result.Data) == 0 {
+		return 0, fmt.Errorf("okx funding-rate empty for %s (code=%s msg=%s)", instID, result.Code, result.Msg)
+	}
+
+	rate, _ := strconv.ParseFloat(result.Data[0].FundingRate, 64)
 	return rate, nil
 }
 

@@ -145,9 +145,6 @@ func (s *Server) setupRoutes() {
 		// System config (no authentication required, for frontend to determine admin mode/registration status)
 		s.route(api, "GET", "/config", "Get system configuration", s.handleGetSystemConfig)
 
-		// Wallet validation (no authentication required — used by frontend config form)
-		api.POST("/wallet/validate", s.handleWalletValidate)
-		api.POST("/wallet/generate", s.handleWalletGenerate)
 		s.route(api, "GET", "/hyperliquid/connect-config", "Get NOFX Hyperliquid builder authorization config", s.handleHyperliquidConnectConfig)
 		s.route(api, "GET", "/hyperliquid/account", "Get Hyperliquid account balance summary", s.handleHyperliquidAccount)
 		s.route(api, "GET", "/hyperliquid/agent", "Get Hyperliquid approved agent wallets and authorization expiry", s.handleHyperliquidAgent)
@@ -200,8 +197,6 @@ func (s *Server) setupRoutes() {
 		{
 			// Logout (add to blacklist)
 			s.route(protected, "POST", "/logout", "Logout (blacklist token)", s.handleLogout)
-			s.route(protected, "POST", "/onboarding/beginner", "Prepare beginner claw402 wallet and default model", s.handleBeginnerOnboarding)
-			s.route(protected, "GET", "/onboarding/beginner/current", "Get current beginner claw402 wallet", s.handleCurrentBeginnerWallet)
 
 			// User account management
 			s.routeWithSchema(protected, "PUT", "/user/password", "Change current user password",
@@ -210,11 +205,6 @@ func (s *Server) setupRoutes() {
 
 			// Server IP query (requires authentication, for whitelist configuration)
 			s.route(protected, "GET", "/server-ip", "Get server public IP (for exchange whitelist)", s.handleGetServerIP)
-
-			s.route(protected, "GET", "/vergex/signal-ranking", "Vergex signal ranking via claw402 (?marketType=all&limit=30)", s.handleVergexSignalRanking)
-			s.route(protected, "GET", "/vergex/signal-lab", "Vergex signal lab via claw402 (?marketType=hip3_perp&symbol=AAPL)", s.handleVergexSignalLab)
-			s.route(protected, "GET", "/vergex/cost-liquidation-heatmap", "Vergex cost/liquidation heatmap via claw402 (?marketType=hip3_perp&symbol=AAPL)", s.handleVergexCostLiquidationHeatmap)
-			s.route(protected, "GET", "/vergex/flow-markets", "Vergex net-flow market ranking via claw402 (?chain=mainnet&window=1h&limit=25)", s.handleVergexFlowMarkets)
 
 			// AI trader management
 			s.routeWithSchema(protected, "GET", "/my-traders", "List user's traders with status",
@@ -336,10 +326,10 @@ CRITICAL: Always use the "id" field for strategy_id.`,
 IMPORTANT: For most use cases just POST {"name":"<name>"} — the backend fills everything in. Only include "config" when the user explicitly requests custom settings (specific coins, custom leverage, custom timeframes).
 
 StrategyConfig fields:
-  coin_source.source_type: "vergex_signal" (Claw402/Vergex signal-ranking; default and recommended)
-  coin_source.vergex_limit: number of Claw402 candidates enriched with detail data (default 10, max 10)
-  coin_source.vergex_market_type: "all" for the full Claw402 board; detail calls use each ranking item's market_type
-  coin_source.vergex_chain: "hyperliquid"
+  coin_source.source_type: "hyper_main" (top N Hyperliquid pairs by 24h volume; default and recommended) | "static" | "ai500" | "oi_top" | "oi_low" | "hyper_all" | "hyper_rank"
+  coin_source.use_hyper_main: true when source_type is "hyper_main"
+  coin_source.hyper_main_limit: number of top-volume candidates to trade (default 20)
+  coin_source.static_coins: explicit symbol list, used when source_type is "static"
   indicators.klines.primary_timeframe: "1m"|"3m"|"5m"|"15m"|"1h"|"4h" — scalping→"5m", trend/swing→"1h"/"4h"
   indicators.klines.primary_count: number of candles (20-100)
   indicators.klines.enable_multi_timeframe: true for trend/swing analysis
@@ -440,6 +430,30 @@ Returns: {"total_trades":<int>,"winning_trades":<int>,"win_rate":<float>,"total_
 				`Query: ?trader_id=<EXACT trader_id from GET /api/my-traders>
 Returns: {"total_trades","win_trades","loss_trades","win_rate","profit_factor","sharpe_ratio","total_pnl","total_fee","avg_win","avg_loss","max_drawdown_pct"}`,
 				s.handleStatisticsFull)
+
+			s.routeWithSchema(protected, "GET", "/lessons", "Lessons this trader distilled from its own closed trades",
+				`Query: ?trader_id=<EXACT trader_id from GET /api/my-traders>&status=<active|shadow|archived, optional>&limit=<int, optional>
+Shadow lessons are on probation and are never shown to the model.`,
+				s.handleListLessons)
+			s.routeWithSchema(protected, "PATCH", "/lessons/:id", "Promote, archive or re-shadow a learned lesson",
+				`Query: ?trader_id=<EXACT trader_id from GET /api/my-traders>
+Body: {"status":"active|shadow|archived"}. Setting active puts a lesson into the prompt before it has accumulated enough evidence on its own.`,
+				s.handleUpdateLesson)
+			s.routeWithSchema(protected, "GET", "/reflections", "Per-trade reflection ledger, including failed attempts",
+				`Query: ?trader_id=<EXACT trader_id from GET /api/my-traders>&limit=<int, optional>`,
+				s.handleListReflections)
+
+			s.routeWithSchema(protected, "GET", "/proposals", "AI-suggested strategy parameter changes awaiting review",
+				`Query: ?status=pending&trader_id=<optional>&limit=<int, optional>
+Proposals are suggestions only — nothing changes until approved.`,
+				s.handleListProposals)
+			s.routeWithSchema(protected, "POST", "/proposals/:id/approve", "Approve and apply a proposed parameter change",
+				`:id = proposal id from GET /api/proposals. Optional ?note=<text>.
+Returns 409 if the strategy changed since the proposal was made, since the diff would no longer describe reality.`,
+				s.handleApproveProposal)
+			s.routeWithSchema(protected, "POST", "/proposals/:id/reject", "Reject a proposed parameter change",
+				`:id = proposal id from GET /api/proposals. Body: {"note":"<optional reason>"}`,
+				s.handleRejectProposal)
 
 		}
 	}

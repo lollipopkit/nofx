@@ -8,9 +8,10 @@ import (
 	"nofx/market"
 	"nofx/provider/hyperliquid"
 	"nofx/store"
-	"nofx/wallet"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // runCycle runs one trading cycle (using AI full decision-making)
@@ -34,16 +35,15 @@ func (at *AutoTrader) runCycle() error {
 		at.logWarnf("⚠️ Strategy refresh failed, using current in-memory config: %v", err)
 	}
 
-	// Check USDC balance periodically for claw402 users (every 10 cycles)
-	if at.callCount%10 == 0 && store.IsClaw402Config(at.config.AIModel) {
-		at.checkClaw402Balance()
-	}
-
 	// Create decision record
 	record := &store.DecisionRecord{
 		ExecutionLog: []string{},
 		Success:      true,
 	}
+
+	// Tag this cycle so orders placed below can be bound to the decision record
+	// once it exists and has an ID.
+	at.currentCycleUID = uuid.NewString()
 
 	// 1. Check if trading needs to be stopped
 	if time.Now().Before(at.stopUntil) {
@@ -105,6 +105,13 @@ func (at *AutoTrader) runCycle() error {
 
 	at.logInfof("📊 Account equity: %.2f USDT | Available: %.2f USDT | Positions: %d",
 		ctx.Account.TotalEquity, ctx.Account.AvailableBalance, ctx.Account.PositionCount)
+
+	// 5. Agent mode runs the whole cycle as a tool-calling loop, executing orders
+	// as it goes, so it returns here rather than falling through to the
+	// single-shot decision list below.
+	if at.config.StrategyConfig != nil && at.config.StrategyConfig.AgentMode {
+		return at.runAgentCycleAndSave(ctx, record)
+	}
 
 	// 5. Use strategy engine to call AI for decision
 	at.logInfof("🤖 Requesting AI analysis and decision... [Strategy Engine]")
@@ -222,9 +229,6 @@ func (at *AutoTrader) runCycle() error {
 	// 8. Sort decisions: ensure close positions first, then open positions (prevent position stacking overflow)
 	sortedDecisions := sortDecisionsByPriority(aiDecision.Decisions)
 	sortedDecisions = at.filterDecisionsToStrategyUniverse(sortedDecisions, ctx)
-	// Per-cycle long/short coverage: if the AI left a direction uncovered, force
-	// the strongest bullish/bearish candidate (account-sized, risk-enforced).
-	sortedDecisions = at.ensureLongShortCoverage(sortedDecisions, ctx, ctx.Account.TotalEquity)
 
 	logger.Info("🔄 Execution order (optimized): Close positions first → Open positions later")
 	for i, d := range sortedDecisions {
@@ -271,17 +275,20 @@ func (at *AutoTrader) runCycle() error {
 		}
 
 		actionRecord := store.DecisionAction{
-			Action:     d.Action,
-			Symbol:     d.Symbol,
-			Quantity:   0,
-			Leverage:   d.Leverage,
-			Price:      0,
-			StopLoss:   d.StopLoss,
-			TakeProfit: d.TakeProfit,
-			Confidence: d.Confidence,
-			Reasoning:  d.Reasoning,
-			Timestamp:  time.Now().UTC(),
-			Success:    false,
+			// Throttled actions are appended too, so the index must follow the
+			// slice rather than the loop counter.
+			ActionIndex: len(record.Decisions),
+			Action:      d.Action,
+			Symbol:      d.Symbol,
+			Quantity:    0,
+			Leverage:    d.Leverage,
+			Price:       0,
+			StopLoss:    d.StopLoss,
+			TakeProfit:  d.TakeProfit,
+			Confidence:  d.Confidence,
+			Reasoning:   d.Reasoning,
+			Timestamp:   time.Now().UTC(),
+			Success:     false,
 		}
 
 		if reason := at.tradeThrottleReason(d, ctx, opensAllowedThisCycle); reason != "" {
@@ -605,12 +612,19 @@ func (at *AutoTrader) buildTradingContext() (*kernel.Context, error) {
 		},
 		Positions:      positionInfos,
 		CandidateCoins: candidateCoins,
+		Exchange:       at.exchange,
 	}
 
 	// 7. Add recent closed trades (if store is available)
 	if at.store != nil {
+		// Match the same historical trader IDs the dashboard aggregates over.
+		// Without this the model is shown a strictly smaller sample than the user
+		// sees, which is exactly backwards for anything meant to learn from it.
+		traderIDs := []string{at.id}
+		traderIDPatterns := store.LegacyAutopilotTraderIDPatterns(at.name, at.userID)
+
 		// Get recent 10 closed trades for AI context
-		recentTrades, err := at.store.Position().GetRecentTrades(at.id, 10)
+		recentTrades, err := at.store.Position().GetRecentTradesByTraderFilters(traderIDs, traderIDPatterns, 10)
 		if err != nil {
 			at.logWarnf("⚠️ Failed to get recent trades: %v", err)
 		} else {
@@ -640,7 +654,7 @@ func (at *AutoTrader) buildTradingContext() (*kernel.Context, error) {
 			}
 		}
 		// Get trading statistics for AI context
-		stats, err := at.store.Position().GetFullStats(at.id)
+		stats, err := at.store.Position().GetFullStatsByTraderFilters(traderIDs, traderIDPatterns)
 		if err != nil {
 			at.logWarnf("⚠️ Failed to get trading stats: %v", err)
 		} else if stats == nil {
@@ -657,10 +671,15 @@ func (at *AutoTrader) buildTradingContext() (*kernel.Context, error) {
 				AvgWin:         stats.AvgWin,
 				AvgLoss:        stats.AvgLoss,
 				MaxDrawdownPct: stats.MaxDrawdownPct,
+				MaxDrawdownAbs: stats.MaxDrawdownAbs,
 			}
 			logger.Infof("📈 [%s] Trading stats: %d trades, %.1f%% win rate, PF=%.2f, Sharpe=%.2f, DD=%.1f%%",
 				at.name, stats.TotalTrades, stats.WinRate, stats.ProfitFactor, stats.SharpeRatio, stats.MaxDrawdownPct)
 		}
+
+		// Recall lessons for the single-shot prompt. Agent mode pulls these via
+		// the recall_lessons tool instead, so it deliberately skips this.
+		at.attachLessonsToContext(ctx)
 	} else {
 		at.logWarnf("⚠️ Store is nil, cannot get recent trades")
 	}
@@ -754,37 +773,4 @@ func sortDecisionsByPriority(decisions []kernel.Decision) []kernel.Decision {
 	}
 
 	return sorted
-}
-
-// checkClaw402Balance checks USDC balance and logs warnings if low
-func (at *AutoTrader) checkClaw402Balance() {
-	scanMinutes := int(at.config.ScanInterval.Minutes())
-	if scanMinutes <= 0 {
-		scanMinutes = 15
-	}
-	dailyCost, _ := store.EstimateRunway(1.0, at.config.CustomModelName, scanMinutes)
-	logger.Infof("💰 [%s] Estimated daily AI cost: ~$%.2f (model: %s, interval: %dm)",
-		at.name, dailyCost, at.config.CustomModelName, scanMinutes)
-
-	if at.claw402WalletAddr != "" {
-		balance, err := wallet.QueryUSDCBalance(at.claw402WalletAddr)
-		if err != nil {
-			at.logWarnf("⚠️ Failed to query USDC balance: %v", err)
-			return
-		}
-
-		if balance < 1.0 {
-			at.logWarnf("⚠️ Low USDC balance: $%.2f — AI may stop soon!", balance)
-		}
-		if balance <= 0 {
-			at.logErrorf("🚨 USDC balance is ZERO — AI calls will fail!")
-		}
-
-		runway := float64(0)
-		if dailyCost > 0 {
-			runway = balance / dailyCost
-		}
-		logger.Infof("💰 [%s] USDC Balance: $%.2f | Daily AI cost: ~$%.2f | Runway: ~%.1f days",
-			at.name, balance, dailyCost, runway)
-	}
 }

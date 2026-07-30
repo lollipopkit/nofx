@@ -3,10 +3,10 @@ package api
 import (
 	"net/http"
 	"strconv"
-	"strings"
 
 	"nofx/logger"
 	"nofx/market"
+	nofxstore "nofx/store"
 
 	"github.com/gin-gonic/gin"
 )
@@ -220,14 +220,7 @@ func (s *Server) handlePositionHistory(c *gin.Context) {
 	}
 
 	traderIDs := []string{trader.GetID()}
-	var traderIDPatterns []string
-	if strings.EqualFold(strings.TrimSpace(trader.GetName()), "NOFX Autopilot") && strings.TrimSpace(userID) != "" {
-		// Older one-click launches created new Autopilot trader rows. When a row was
-		// deleted, its closed position records remained under the old generated ID.
-		// The generated Autopilot ID embeds userID + "claw402", so this safely
-		// restores same-user history continuity without joining deleted rows.
-		traderIDPatterns = append(traderIDPatterns, "%_"+userID+"_claw402_%")
-	}
+	traderIDPatterns := nofxstore.LegacyAutopilotTraderIDPatterns(trader.GetName(), userID)
 
 	// Get closed positions
 	positions, err := store.Position().GetClosedPositionsByTraderFilters(traderIDs, traderIDPatterns, limit)

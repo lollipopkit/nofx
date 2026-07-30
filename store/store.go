@@ -30,6 +30,10 @@ type Store struct {
 	grid           *GridStore
 	aiCharge       *AIChargeStore
 	telegramConfig TelegramConfigStore
+	decisionIntent *DecisionIntentStore
+	decisionLink   *DecisionLinkStore
+	lesson         *LessonStore
+	proposal       *StrategyProposalStore
 
 	mu sync.RWMutex
 }
@@ -145,6 +149,18 @@ func (s *Store) initTables() error {
 	}
 	if err := s.Position().InitTables(); err != nil {
 		return fmt.Errorf("failed to initialize position tables: %w", err)
+	}
+	if err := s.DecisionIntent().initTables(); err != nil {
+		return fmt.Errorf("failed to initialize decision intent tables: %w", err)
+	}
+	if err := s.DecisionLink().initTables(); err != nil {
+		return fmt.Errorf("failed to initialize decision link tables: %w", err)
+	}
+	if err := s.Lesson().initTables(); err != nil {
+		return fmt.Errorf("failed to initialize lesson tables: %w", err)
+	}
+	if err := s.StrategyProposal().initTables(); err != nil {
+		return fmt.Errorf("failed to initialize strategy proposal tables: %w", err)
 	}
 	if err := s.Strategy().initTables(); err != nil {
 		return fmt.Errorf("failed to initialize strategy tables: %w", err)
@@ -295,6 +311,46 @@ func (s *Store) AICharge() *AIChargeStore {
 		s.aiCharge = NewAIChargeStore(s.gdb)
 	}
 	return s.aiCharge
+}
+
+// DecisionIntent gets order-submission intent storage
+func (s *Store) DecisionIntent() *DecisionIntentStore {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.decisionIntent == nil {
+		s.decisionIntent = NewDecisionIntentStore(s.gdb)
+	}
+	return s.decisionIntent
+}
+
+// DecisionLink gets fill-to-decision attribution storage
+func (s *Store) DecisionLink() *DecisionLinkStore {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.decisionLink == nil {
+		s.decisionLink = NewDecisionLinkStore(s.gdb)
+	}
+	return s.decisionLink
+}
+
+// Lesson gets learned-lesson and reflection storage
+func (s *Store) Lesson() *LessonStore {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lesson == nil {
+		s.lesson = NewLessonStore(s.gdb)
+	}
+	return s.lesson
+}
+
+// StrategyProposal gets AI-proposed strategy change storage
+func (s *Store) StrategyProposal() *StrategyProposalStore {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.proposal == nil {
+		s.proposal = NewStrategyProposalStore(s.gdb)
+	}
+	return s.proposal
 }
 
 // TelegramConfig gets Telegram bot configuration storage

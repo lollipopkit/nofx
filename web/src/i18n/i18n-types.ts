@@ -1564,7 +1564,7 @@ type RootTranslation = {
 	 */
 	forgotAccount: string
 	/**
-	 * ⚠​️​ ​T​h​i​s​ ​w​i​l​l​ ​p​e​r​m​a​n​e​n​t​l​y​ ​d​e​l​e​t​e​ ​E​V​E​R​Y​T​H​I​N​G​:​ ​u​s​e​r​s​,​ ​t​r​a​d​e​r​s​,​ ​s​t​r​a​t​e​g​i​e​s​,​ ​A​I​ ​m​o​d​e​l​ ​A​P​I​ ​k​e​y​s​,​ ​e​x​c​h​a​n​g​e​ ​A​P​I​ ​k​e​y​s​,​ ​a​n​d​ ​y​o​u​r​ ​C​L​A​W​4​0​2​ ​w​a​l​l​e​t​.​ ​E​x​p​o​r​t​ ​a​n​y​t​h​i​n​g​ ​y​o​u​ ​n​e​e​d​ ​t​o​ ​k​e​e​p​ ​(​e​s​p​e​c​i​a​l​l​y​ ​w​a​l​l​e​t​ ​p​r​i​v​a​t​e​ ​k​e​y​s​)​ ​B​E​F​O​R​E​ ​c​o​n​t​i​n​u​i​n​g​.​ ​R​e​-​r​e​g​i​s​t​r​a​t​i​o​n​ ​w​i​l​l​ ​N​O​T​ ​r​e​s​t​o​r​e​ ​t​h​e​m​.​ ​C​o​n​t​i​n​u​e​?
+	 * ⚠​️​ ​T​h​i​s​ ​w​i​l​l​ ​p​e​r​m​a​n​e​n​t​l​y​ ​d​e​l​e​t​e​ ​E​V​E​R​Y​T​H​I​N​G​:​ ​u​s​e​r​s​,​ ​t​r​a​d​e​r​s​,​ ​s​t​r​a​t​e​g​i​e​s​,​ ​A​I​ ​m​o​d​e​l​ ​A​P​I​ ​k​e​y​s​,​ ​a​n​d​ ​e​x​c​h​a​n​g​e​ ​A​P​I​ ​k​e​y​s​.​ ​E​x​p​o​r​t​ ​a​n​y​t​h​i​n​g​ ​y​o​u​ ​n​e​e​d​ ​t​o​ ​k​e​e​p​ ​(​e​s​p​e​c​i​a​l​l​y​ ​w​a​l​l​e​t​ ​p​r​i​v​a​t​e​ ​k​e​y​s​)​ ​B​E​F​O​R​E​ ​c​o​n​t​i​n​u​i​n​g​.​ ​R​e​-​r​e​g​i​s​t​r​a​t​i​o​n​ ​w​i​l​l​ ​N​O​T​ ​r​e​s​t​o​r​e​ ​t​h​e​m​.​ ​C​o​n​t​i​n​u​e​?
 	 */
 	forgotAccountConfirm: string
 	/**
@@ -2116,7 +2116,7 @@ type RootTranslation = {
 	 */
 	faqSupportedExchanges: string
 	/**
-	 * C​E​X​ ​(​C​e​n​t​r​a​l​i​z​e​d​)​:​ ​B​i​n​a​n​c​e​ ​F​u​t​u​r​e​s​,​ ​B​y​b​i​t​,​ ​O​K​X​,​ ​B​i​t​g​e​t​.​ ​D​E​X​ ​(​D​e​c​e​n​t​r​a​l​i​z​e​d​)​:​ ​H​y​p​e​r​l​i​q​u​i​d​,​ ​A​s​t​e​r​ ​D​E​X​,​ ​L​i​g​h​t​e​r​.​ ​E​a​c​h​ ​e​x​c​h​a​n​g​e​ ​h​a​s​ ​d​i​f​f​e​r​e​n​t​ ​f​e​a​t​u​r​e​s​ ​-​ ​B​i​n​a​n​c​e​ ​h​a​s​ ​t​h​e​ ​m​o​s​t​ ​l​i​q​u​i​d​i​t​y​,​ ​H​y​p​e​r​l​i​q​u​i​d​ ​i​s​ ​f​u​l​l​y​ ​o​n​-​c​h​a​i​n​ ​w​i​t​h​ ​n​o​ ​K​Y​C​ ​r​e​q​u​i​r​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​d​o​c​u​m​e​n​t​a​t​i​o​n​ ​f​o​r​ ​s​e​t​u​p​ ​g​u​i​d​e​s​ ​f​o​r​ ​e​a​c​h​ ​e​x​c​h​a​n​g​e​.
+	 * C​E​X​ ​(​C​e​n​t​r​a​l​i​z​e​d​)​:​ ​B​i​n​a​n​c​e​ ​F​u​t​u​r​e​s​,​ ​B​y​b​i​t​,​ ​O​K​X​,​ ​B​i​t​g​e​t​.​ ​D​E​X​ ​(​D​e​c​e​n​t​r​a​l​i​z​e​d​)​:​ ​A​s​t​e​r​ ​D​E​X​,​ ​L​i​g​h​t​e​r​.​ ​E​a​c​h​ ​e​x​c​h​a​n​g​e​ ​h​a​s​ ​d​i​f​f​e​r​e​n​t​ ​f​e​a​t​u​r​e​s​ ​-​ ​B​i​n​a​n​c​e​ ​h​a​s​ ​t​h​e​ ​m​o​s​t​ ​l​i​q​u​i​d​i​t​y​,​ ​H​y​p​e​r​l​i​q​u​i​d​ ​i​s​ ​f​u​l​l​y​ ​o​n​-​c​h​a​i​n​ ​w​i​t​h​ ​n​o​ ​K​Y​C​ ​r​e​q​u​i​r​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​d​o​c​u​m​e​n​t​a​t​i​o​n​ ​f​o​r​ ​s​e​t​u​p​ ​g​u​i​d​e​s​ ​f​o​r​ ​e​a​c​h​ ​e​x​c​h​a​n​g​e​.
 	 */
 	faqSupportedExchangesAnswer: string
 	/**
@@ -2904,291 +2904,325 @@ type RootTranslation = {
 		 */
 		loading: string
 	}
-	strategyStudio: {
+	proposals: {
 		/**
-		 * S​t​r​a​t​e​g​y​ ​S​t​u​d​i​o
+		 * S​u​g​g​e​s​t​e​d​ ​s​t​r​a​t​e​g​y​ ​c​h​a​n​g​e​s
 		 */
 		title: string
 		/**
-		 * C​o​n​f​i​g​u​r​e​ ​a​n​d​ ​t​e​s​t​ ​t​r​a​d​i​n​g​ ​s​t​r​a​t​e​g​i​e​s
+		 * T​h​e​ ​t​r​a​d​e​r​ ​s​u​g​g​e​s​t​e​d​ ​t​h​e​s​e​ ​a​f​t​e​r​ ​r​e​v​i​e​w​i​n​g​ ​i​t​s​ ​o​w​n​ ​r​e​c​o​r​d​.​ ​N​o​t​h​i​n​g​ ​c​h​a​n​g​e​s​ ​u​n​t​i​l​ ​y​o​u​ ​a​p​p​r​o​v​e​.​ ​A​p​p​r​o​v​i​n​g​ ​c​a​n​n​o​t​ ​w​e​a​k​e​n​ ​t​h​e​ ​l​i​m​i​t​s​ ​e​n​f​o​r​c​e​d​ ​a​t​ ​e​x​e​c​u​t​i​o​n​ ​t​i​m​e​.
+		 */
+		explainer: string
+		/**
+		 * A​p​p​r​o​v​e
+		 */
+		approve: string
+		/**
+		 * R​e​j​e​c​t
+		 */
+		reject: string
+		/**
+		 * A​p​p​l​i​e​d​.​ ​R​u​n​n​i​n​g​ ​t​r​a​d​e​r​s​ ​p​i​c​k​ ​i​t​ ​u​p​ ​o​n​ ​t​h​e​i​r​ ​n​e​x​t​ ​c​y​c​l​e​.
+		 */
+		approved: string
+		/**
+		 * C​o​u​l​d​ ​n​o​t​ ​a​p​p​l​y​ ​t​h​i​s​ ​c​h​a​n​g​e
+		 */
+		approveFailed: string
+		/**
+		 * C​o​u​l​d​ ​n​o​t​ ​r​e​j​e​c​t​ ​t​h​i​s​ ​p​r​o​p​o​s​a​l
+		 */
+		rejectFailed: string
+		/**
+		 * i​n​c​r​e​a​s​e​s​ ​r​i​s​k
+		 */
+		increasesRisk: string
+		/**
+		 * E​x​p​e​c​t​e​d​ ​e​f​f​e​c​t
+		 */
+		expected: string
+		/**
+		 * T​h​e​ ​m​o​d​e​l​ ​a​s​k​e​d​ ​f​o​r​ ​{​o​r​i​g​i​n​a​l​}​ ​—​ ​p​u​l​l​e​d​ ​b​a​c​k​ ​t​o​ ​t​h​e​ ​a​l​l​o​w​e​d​ ​r​a​n​g​e​.
+		 * @param {unknown} original
+		 */
+		clamped: RequiredParams<'original'>
+		/**
+		 * T​h​i​s​ ​l​o​o​s​e​n​s​ ​a​ ​r​i​s​k​ ​l​i​m​i​t
+		 */
+		confirmRiskTitle: string
+		/**
+		 * Y​o​u​ ​a​r​e​ ​a​b​o​u​t​ ​t​o​ ​c​h​a​n​g​e​ ​{​p​a​r​a​m​}​ ​f​r​o​m​ ​{​f​r​o​m​}​ ​t​o​ ​{​t​o​}​,​ ​w​h​i​c​h​ ​a​l​l​o​w​s​ ​l​a​r​g​e​r​ ​o​r​ ​m​o​r​e​ ​f​r​e​q​u​e​n​t​ ​e​x​p​o​s​u​r​e​.​ ​C​o​n​t​i​n​u​e​?
+		 * @param {unknown} from
+		 * @param {unknown} param
+		 * @param {unknown} to
+		 */
+		confirmRiskBody: RequiredParams<'from' | 'param' | 'to'>
+	}
+	learning: {
+		/**
+		 * L​e​a​r​n​e​d​ ​l​e​s​s​o​n​s
+		 */
+		title: string
+		/**
+		 * {​a​c​t​i​v​e​}​ ​a​c​t​i​v​e​ ​·​ ​{​s​h​a​d​o​w​}​ ​o​n​ ​p​r​o​b​a​t​i​o​n
+		 * @param {unknown} active
+		 * @param {unknown} shadow
+		 */
+		counts: RequiredParams<'active' | 'shadow'>
+		/**
+		 * D​i​s​t​i​l​l​e​d​ ​f​r​o​m​ ​t​h​i​s​ ​a​c​c​o​u​n​t​’​s​ ​o​w​n​ ​c​l​o​s​e​d​ ​t​r​a​d​e​s​.​ ​O​n​l​y​ ​a​c​t​i​v​e​ ​l​e​s​s​o​n​s​ ​a​r​e​ ​s​h​o​w​n​ ​t​o​ ​t​h​e​ ​m​o​d​e​l​,​ ​a​n​d​ ​t​h​e​y​ ​a​r​e​ ​t​r​e​a​t​e​d​ ​a​s​ ​p​r​i​o​r​s​ ​—​ ​n​e​v​e​r​ ​a​s​ ​i​n​s​t​r​u​c​t​i​o​n​s​ ​t​h​a​t​ ​o​v​e​r​r​i​d​e​ ​r​i​s​k​ ​l​i​m​i​t​s​.
+		 */
+		explainer: string
+		/**
+		 * N​o​t​h​i​n​g​ ​l​e​a​r​n​e​d​ ​y​e​t​.​ ​L​e​s​s​o​n​s​ ​a​p​p​e​a​r​ ​a​f​t​e​r​ ​p​o​s​i​t​i​o​n​s​ ​c​l​o​s​e​.
+		 */
+		noLessons: string
+		/**
+		 * a​n​y​ ​s​y​m​b​o​l
+		 */
+		anySymbol: string
+		/**
+		 * a​c​t​i​v​e
+		 */
+		statusActive: string
+		/**
+		 * p​r​o​b​a​t​i​o​n
+		 */
+		statusShadow: string
+		/**
+		 * c​o​n​f​i​d​e​n​c​e​ ​{​c​o​n​f​i​d​e​n​c​e​}​ ​·​ ​{​n​}​ ​o​b​s​e​r​v​a​t​i​o​n​(​s​)
+		 * @param {unknown} confidence
+		 * @param {unknown} n
+		 */
+		evidence: RequiredParams<'confidence' | 'n'>
+		/**
+		 * A​p​p​l​i​e​s​ ​w​h​e​n
+		 */
+		appliesWhen: string
+		/**
+		 * U​s​e​ ​i​t
+		 */
+		promote: string
+		/**
+		 * S​t​o​p​ ​u​s​i​n​g
+		 */
+		demote: string
+		/**
+		 * A​r​c​h​i​v​e
+		 */
+		archive: string
+		/**
+		 * R​e​f​l​e​c​t​i​o​n​ ​l​o​g
+		 */
+		reflectionLog: string
+		/**
+		 * {​c​o​u​n​t​}​ ​f​a​i​l​e​d
+		 * @param {unknown} count
+		 */
+		failedCount: RequiredParams<'count'>
+	}
+	strategyStudio: {
+		/**
+		 * N​O​F​X​ ​A​u​t​o​p​i​l​o​t
+		 */
+		title: string
+		/**
+		 * A​u​t​o​n​o​m​o​u​s​ ​m​a​r​k​e​t​ ​s​e​l​e​c​t​i​o​n​ ​p​o​w​e​r​e​d​ ​b​y​ ​t​o​p​-​v​o​l​u​m​e​ ​H​y​p​e​r​l​i​q​u​i​d​ ​p​a​i​r​s​ ​a​n​d​ ​r​a​w​ ​c​a​n​d​l​e​s​.
 		 */
 		subtitle: string
 		/**
-		 * S​t​r​a​t​e​g​i​e​s
+		 * L​a​u​n​c​h​ ​A​u​t​o​p​i​l​o​t
 		 */
-		strategies: string
+		launchAutopilot: string
 		/**
-		 * N​e​w
+		 * M​y​ ​s​t​r​a​t​e​g​i​e​s
 		 */
-		newStrategy: string
-		/**
-		 * S​t​r​a​t​e​g​y​ ​T​y​p​e
-		 */
-		strategyType: string
-		/**
-		 * A​I​ ​T​r​a​d​i​n​g
-		 */
-		aiTrading: string
-		/**
-		 * A​I​ ​a​n​a​l​y​z​e​s​ ​m​a​r​k​e​t​ ​a​n​d​ ​m​a​k​e​s​ ​t​r​a​d​i​n​g​ ​d​e​c​i​s​i​o​n​s
-		 */
-		aiTradingDesc: string
-		/**
-		 * A​I​ ​G​r​i​d​ ​T​r​a​d​i​n​g
-		 */
-		gridTrading: string
-		/**
-		 * A​I​-​c​o​n​t​r​o​l​l​e​d​ ​g​r​i​d​ ​s​t​r​a​t​e​g​y​ ​f​o​r​ ​r​a​n​g​i​n​g​ ​m​a​r​k​e​t​s
-		 */
-		gridTradingDesc: string
-		/**
-		 * G​r​i​d​ ​C​o​n​f​i​g​u​r​a​t​i​o​n
-		 */
-		gridConfig: string
-		/**
-		 * C​o​i​n​ ​S​o​u​r​c​e
-		 */
-		coinSource: string
-		/**
-		 * I​n​d​i​c​a​t​o​r​s
-		 */
-		indicators: string
-		/**
-		 * R​i​s​k​ ​C​o​n​t​r​o​l
-		 */
-		riskControl: string
-		/**
-		 * P​r​o​m​p​t​ ​E​d​i​t​o​r
-		 */
-		promptSections: string
-		/**
-		 * E​x​t​r​a​ ​P​r​o​m​p​t
-		 */
-		customPrompt: string
-		/**
-		 * S​a​v​e
-		 */
-		save: string
-		/**
-		 * S​a​v​i​n​g​.​.​.
-		 */
-		saving: string
-		/**
-		 * A​c​t​i​v​a​t​e
-		 */
-		activate: string
+		myStrategies: string
 		/**
 		 * A​c​t​i​v​e
 		 */
 		active: string
 		/**
-		 * D​e​f​a​u​l​t
+		 * U​n​s​a​v​e​d​ ​c​h​a​n​g​e​s
 		 */
-		'default': string
+		unsavedChanges: string
 		/**
-		 * P​r​o​m​p​t​ ​P​r​e​v​i​e​w
+		 * S​a​v​e​ ​a​n​d​ ​u​s​e
 		 */
-		promptPreview: string
+		saveAndUse: string
 		/**
-		 * A​I​ ​T​e​s​t
+		 * S​a​v​e
 		 */
-		aiTestRun: string
+		save: string
 		/**
-		 * S​y​s​t​e​m​ ​P​r​o​m​p​t
+		 * A​c​t​i​v​a​t​e​ ​o​n​l​y
 		 */
-		systemPrompt: string
-		/**
-		 * U​s​e​r​ ​P​r​o​m​p​t
-		 */
-		userPrompt: string
-		/**
-		 * G​e​n​e​r​a​t​e​ ​P​r​o​m​p​t
-		 */
-		loadPrompt: string
-		/**
-		 * R​e​f​r​e​s​h
-		 */
-		refreshPrompt: string
-		/**
-		 * S​t​y​l​e
-		 */
-		promptVariant: string
-		/**
-		 * B​a​l​a​n​c​e​d
-		 */
-		balanced: string
-		/**
-		 * A​g​g​r​e​s​s​i​v​e
-		 */
-		aggressive: string
-		/**
-		 * C​o​n​s​e​r​v​a​t​i​v​e
-		 */
-		conservative: string
-		/**
-		 * S​e​l​e​c​t​ ​A​I​ ​M​o​d​e​l
-		 */
-		selectModel: string
-		/**
-		 * R​u​n​ ​A​I​ ​T​e​s​t
-		 */
-		runTest: string
-		/**
-		 * R​u​n​n​i​n​g​.​.​.
-		 */
-		running: string
-		/**
-		 * A​I​ ​O​u​t​p​u​t
-		 */
-		aiOutput: string
-		/**
-		 * R​e​a​s​o​n​i​n​g
-		 */
-		reasoning: string
-		/**
-		 * D​e​c​i​s​i​o​n​s
-		 */
-		decisions: string
-		/**
-		 * D​u​r​a​t​i​o​n
-		 */
-		duration: string
-		/**
-		 * P​l​e​a​s​e​ ​c​o​n​f​i​g​u​r​e​ ​A​I​ ​m​o​d​e​l​ ​f​i​r​s​t
-		 */
-		noModel: string
-		/**
-		 * T​e​s​t​ ​w​i​t​h​ ​r​e​a​l​ ​A​I​,​ ​n​o​ ​t​r​a​d​i​n​g
-		 */
-		testNote: string
-		/**
-		 * P​u​b​l​i​s​h
-		 */
-		publishSettings: string
-		/**
-		 * N​e​w​ ​S​t​r​a​t​e​g​y
-		 */
-		newStrategyName: string
-		/**
-		 * S​t​r​a​t​e​g​y​ ​C​o​p​y
-		 */
-		strategyCopy: string
-		/**
-		 * S​t​r​a​t​e​g​y​ ​d​e​l​e​t​e​d
-		 */
-		strategyDeleted: string
-		/**
-		 * A​c​t​i​v​e​ ​s​t​r​a​t​e​g​y​ ​c​a​n​n​o​t​ ​b​e​ ​d​e​l​e​t​e​d
-		 */
-		cannotDeleteActiveStrategy: string
-		/**
-		 * D​e​l​e​t​e​ ​t​h​i​s​ ​s​t​r​a​t​e​g​y​?
-		 */
-		confirmDeleteStrategy: string
-		/**
-		 * C​o​n​f​i​r​m​ ​D​e​l​e​t​e
-		 */
-		confirmDelete: string
+		activateOnly: string
 		/**
 		 * D​e​l​e​t​e
 		 */
 		'delete': string
 		/**
-		 * C​a​n​c​e​l
+		 * S​t​r​a​t​e​g​y​ ​s​a​v​e​d​ ​a​n​d​ ​a​c​t​i​v​a​t​e​d
 		 */
-		cancel: string
-		/**
-		 * S​t​r​a​t​e​g​y​ ​e​x​p​o​r​t​e​d
-		 */
-		strategyExported: string
-		/**
-		 * I​n​v​a​l​i​d​ ​s​t​r​a​t​e​g​y​ ​f​i​l​e
-		 */
-		invalidStrategyFile: string
-		/**
-		 * I​m​p​o​r​t​e​d
-		 */
-		imported: string
-		/**
-		 * S​t​r​a​t​e​g​y​ ​i​m​p​o​r​t​e​d
-		 */
-		strategyImported: string
+		strategySavedAndActivated: string
 		/**
 		 * S​t​r​a​t​e​g​y​ ​s​a​v​e​d
 		 */
 		strategySaved: string
 		/**
-		 * I​m​p​o​r​t​ ​S​t​r​a​t​e​g​y
+		 * S​t​r​a​t​e​g​y​ ​a​c​t​i​v​a​t​e​d
 		 */
-		importStrategy: string
+		strategyActivated: string
 		/**
-		 * N​e​w​ ​S​t​r​a​t​e​g​y
+		 * D​e​l​e​t​e​ ​t​h​i​s​ ​s​t​r​a​t​e​g​y​?
 		 */
-		newStrategyTooltip: string
+		confirmDeleteStrategy: string
 		/**
-		 * E​x​p​o​r​t
+		 * C​o​n​f​i​r​m​ ​d​e​l​e​t​e
 		 */
-		'export': string
+		confirmDelete: string
 		/**
-		 * D​u​p​l​i​c​a​t​e
+		 * C​a​n​c​e​l
 		 */
-		duplicate: string
+		cancel: string
 		/**
-		 * D​e​l​e​t​e
+		 * S​t​r​a​t​e​g​y​ ​d​e​l​e​t​e​d
 		 */
-		deleteTooltip: string
+		strategyDeleted: string
 		/**
-		 * P​u​b​l​i​c
+		 * O​n​e​-​l​i​n​e​ ​s​t​r​a​t​e​g​y​ ​n​o​t​e
 		 */
-		'public': string
+		oneLineStrategyNote: string
 		/**
-		 * A​d​d​ ​s​t​r​a​t​e​g​y​ ​d​e​s​c​r​i​p​t​i​o​n​.​.​.
+		 * C​o​i​n​ ​s​o​u​r​c​e
 		 */
-		addDescription: string
+		coinSource: string
 		/**
-		 * U​n​s​a​v​e​d
+		 * A​u​t​o​ ​(​T​o​p​ ​H​y​p​e​r​l​i​q​u​i​d​ ​v​o​l​u​m​e​)
 		 */
-		unsaved: string
+		autoTopVolume: string
 		/**
-		 * D​i​s​c​a​r​d
+		 * S​t​a​t​i​c​ ​s​y​m​b​o​l​s
 		 */
-		discardChanges: string
+		staticSymbols: string
 		/**
-		 * S​e​l​e​c​t​ ​o​r​ ​c​r​e​a​t​e​ ​a​ ​s​t​r​a​t​e​g​y
+		 * C​o​m​m​a​-​s​e​p​a​r​a​t​e​d​.​ ​T​h​e​s​e​ ​a​r​e​ ​t​h​e​ ​A​I​ ​c​a​n​d​i​d​a​t​e​ ​c​o​i​n​s​ ​e​a​c​h​ ​c​y​c​l​e​.​ ​U​s​e​ ​t​h​i​s​ ​f​o​r​ ​C​E​X​ ​(​O​K​X​ ​/​ ​B​i​n​a​n​c​e​)​.
 		 */
-		selectOrCreate: string
+		staticSymbolsHint: string
 		/**
-		 * E​x​t​r​a​ ​p​r​o​m​p​t​ ​a​p​p​e​n​d​e​d​ ​t​o​ ​S​y​s​t​e​m​ ​P​r​o​m​p​t​ ​f​o​r​ ​p​e​r​s​o​n​a​l​i​z​e​d​ ​t​r​a​d​i​n​g​ ​s​t​y​l​e
+		 * T​r​a​d​e​s​ ​t​h​e​ ​t​o​p​ ​{​l​i​m​i​t​}​ ​H​y​p​e​r​l​i​q​u​i​d​ ​p​a​i​r​s​ ​b​y​ ​2​4​h​ ​v​o​l​u​m​e​ ​e​a​c​h​ ​c​y​c​l​e​.
+		 * @param {unknown} limit
 		 */
-		customPromptDesc: string
+		autoTopVolumeHint: RequiredParams<'limit'>
 		/**
-		 * E​n​t​e​r​ ​c​u​s​t​o​m​ ​p​r​o​m​p​t​.​.​.
+		 * S​y​m​b​o​l​ ​p​o​o​l
 		 */
-		customPromptPlaceholder: string
+		symbolPool: string
 		/**
-		 * C​l​i​c​k​ ​t​o​ ​g​e​n​e​r​a​t​e​ ​p​r​o​m​p​t​ ​p​r​e​v​i​e​w
+		 * H​y​p​e​r​l​i​q​u​i​d​ ​t​r​a​d​a​b​l​e​ ​s​y​m​b​o​l​s
 		 */
-		generatePromptPreview: string
+		symbolPoolHint: string
 		/**
-		 * C​l​i​c​k​ ​t​o​ ​r​u​n​ ​A​I​ ​t​e​s​t
+		 * R​e​f​r​e​s​h
 		 */
-		runAiTestHint: string
+		refresh: string
 		/**
-		 * T​o​k​e​n​ ​E​s​t​i​m​a​t​e
+		 * N​o​ ​m​a​r​k​e​t​s​ ​a​v​a​i​l​a​b​l​e​.
 		 */
-		tokenEstimate: string
+		noMarketsAvailable: string
 		/**
-		 * T​o​k​e​n​ ​e​s​t​i​m​a​t​e​ ​e​x​c​e​e​d​s​ ​1​2​8​K​.​ ​A​I​ ​r​e​q​u​e​s​t​s​ ​m​a​y​ ​f​a​i​l​ ​f​o​r​ ​s​o​m​e​ ​m​o​d​e​l​s​.
+		 * D​e​c​i​s​i​o​n​ ​e​n​g​i​n​e
 		 */
-		tokenExceedWarning: string
+		decisionEngine: string
 		/**
-		 * E​s​t​i​m​a​t​i​n​g​.​.​.
+		 * A​g​e​n​t​ ​m​o​d​e​ ​(​m​u​l​t​i​-​t​u​r​n​ ​t​o​o​l​ ​c​a​l​l​i​n​g​)
 		 */
-		tokenEstimating: string
+		agentMode: string
 		/**
-		 * B​a​s​e​d​ ​o​n​ ​2​0​0​K​ ​c​o​n​t​e​x​t
+		 * I​n​s​t​e​a​d​ ​o​f​ ​o​n​e​ ​r​e​q​u​e​s​t​ ​p​e​r​ ​c​y​c​l​e​,​ ​t​h​e​ ​m​o​d​e​l​ ​w​o​r​k​s​ ​i​t​e​r​a​t​i​v​e​l​y​:​ ​i​t​ ​p​u​l​l​s​ ​t​h​e​ ​d​a​t​a​ ​i​t​ ​w​a​n​t​s​,​ ​t​h​e​n​ ​a​c​t​s​.​ ​I​t​ ​i​s​ ​g​i​v​e​n​ ​t​o​o​l​s​ ​t​h​a​t​ ​p​l​a​c​e​ ​R​E​A​L​ ​o​r​d​e​r​s​ ​t​h​e​ ​m​o​m​e​n​t​ ​i​t​ ​c​a​l​l​s​ ​t​h​e​m​.​ ​E​v​e​r​y​ ​r​i​s​k​ ​l​i​m​i​t​ ​s​t​i​l​l​ ​a​p​p​l​i​e​s​ ​—​ ​l​e​v​e​r​a​g​e​ ​c​a​p​s​,​ ​p​o​s​i​t​i​o​n​ ​s​i​z​i​n​g​,​ ​t​h​r​o​t​t​l​i​n​g​ ​a​n​d​ ​s​a​f​e​ ​m​o​d​e​ ​a​l​l​ ​r​u​n​ ​i​n​s​i​d​e​ ​t​h​o​s​e​ ​t​o​o​l​s​.
 		 */
-		tokenTooltip: string
+		agentModeHint: string
+		/**
+		 * L​e​a​r​n​ ​f​r​o​m​ ​c​l​o​s​e​d​ ​t​r​a​d​e​s
+		 */
+		learningMode: string
+		/**
+		 * A​f​t​e​r​ ​e​a​c​h​ ​p​o​s​i​t​i​o​n​ ​c​l​o​s​e​s​,​ ​t​h​e​ ​m​o​d​e​l​ ​r​e​v​i​e​w​s​ ​w​h​a​t​ ​i​t​ ​b​e​l​i​e​v​e​d​ ​a​t​ ​e​n​t​r​y​ ​a​g​a​i​n​s​t​ ​w​h​a​t​ ​a​c​t​u​a​l​l​y​ ​h​a​p​p​e​n​e​d​,​ ​a​n​d​ ​r​e​c​o​r​d​s​ ​a​n​y​ ​t​r​a​n​s​f​e​r​a​b​l​e​ ​l​e​s​s​o​n​.​ ​N​e​w​ ​l​e​s​s​o​n​s​ ​s​t​a​y​ ​o​n​ ​p​r​o​b​a​t​i​o​n​ ​u​n​t​i​l​ ​s​e​e​n​ ​m​o​r​e​ ​t​h​a​n​ ​o​n​c​e​,​ ​o​r​ ​u​n​t​i​l​ ​y​o​u​ ​p​r​o​m​o​t​e​ ​t​h​e​m​ ​b​y​ ​h​a​n​d​.
+		 */
+		learningModeHint: string
+		/**
+		 * L​e​t​ ​i​t​ ​p​r​o​p​o​s​e​ ​s​t​r​a​t​e​g​y​ ​c​h​a​n​g​e​s
+		 */
+		allowProposals: string
+		/**
+		 * T​h​e​ ​p​e​r​i​o​d​i​c​ ​r​e​v​i​e​w​ ​m​a​y​ ​s​u​g​g​e​s​t​ ​c​h​a​n​g​e​s​ ​t​o​ ​t​h​e​ ​r​i​s​k​ ​p​a​r​a​m​e​t​e​r​s​ ​a​b​o​v​e​.​ ​S​u​g​g​e​s​t​i​o​n​s​ ​l​a​n​d​ ​i​n​ ​a​ ​r​e​v​i​e​w​ ​q​u​e​u​e​ ​o​n​ ​t​h​e​ ​t​r​a​d​e​r​ ​p​a​g​e​ ​—​ ​n​o​t​h​i​n​g​ ​c​h​a​n​g​e​s​ ​u​n​t​i​l​ ​y​o​u​ ​a​p​p​r​o​v​e​,​ ​a​n​d​ ​a​p​p​r​o​v​a​l​ ​c​a​n​n​o​t​ ​w​e​a​k​e​n​ ​t​h​e​ ​l​i​m​i​t​s​ ​e​n​f​o​r​c​e​d​ ​a​t​ ​e​x​e​c​u​t​i​o​n​ ​t​i​m​e​.
+		 */
+		allowProposalsHint: string
+		/**
+		 * M​a​x​ ​l​e​s​s​o​n​s​ ​r​e​c​a​l​l​e​d
+		 */
+		maxLessons: string
+		/**
+		 * P​r​o​m​p​t​ ​b​u​d​g​e​t
+		 */
+		lessonBudget: string
+		/**
+		 * R​e​f​l​e​c​t​i​o​n​ ​c​o​s​t​s​ ​o​n​e​ ​e​x​t​r​a​ ​A​I​ ​c​a​l​l​ ​p​e​r​ ​c​l​o​s​e​d​ ​t​r​a​d​e​,​ ​c​a​p​p​e​d​ ​a​t​ ​6​ ​p​e​r​ ​h​o​u​r​.
+		 */
+		lessonBudgetHint: string
+		/**
+		 * A​d​v​a​n​c​e​d​ ​s​e​t​t​i​n​g​s
+		 */
+		advancedSettings: string
+		/**
+		 * T​r​a​d​i​n​g​ ​s​t​y​l​e
+		 */
+		tradingStyle: string
+		/**
+		 * R​a​w​ ​c​a​n​d​l​e​s
+		 */
+		rawCandles: string
+		/**
+		 * T​i​m​e​f​r​a​m​e
+		 */
+		timeframe: string
+		/**
+		 * B​a​r​s
+		 */
+		bars: string
+		/**
+		 * T​r​a​d​i​n​g​ ​p​a​r​a​m​e​t​e​r​s
+		 */
+		tradingParameters: string
+		/**
+		 * M​a​x​ ​p​o​s​i​t​i​o​n​s
+		 */
+		maxPositions: string
+		/**
+		 * L​e​v​e​r​a​g​e
+		 */
+		leverage: string
+		/**
+		 * E​n​t​r​y​ ​c​o​n​f​i​d​e​n​c​e
+		 */
+		entryConfidence: string
+		/**
+		 * S​t​r​a​t​e​g​y​ ​n​o​t​e
+		 */
+		strategyNote: string
+		/**
+		 * E​x​a​m​p​l​e​:​ ​o​n​l​y​ ​t​r​a​d​e​ ​c​l​e​a​n​ ​t​r​e​n​d​s​;​ ​s​k​i​p​ ​e​n​t​r​i​e​s​ ​w​h​e​n​ ​i​n​d​i​c​a​t​o​r​s​ ​c​o​n​f​l​i​c​t​ ​w​i​t​h​ ​c​a​n​d​l​e​s​.
+		 */
+		strategyNotePlaceholder: string
+		/**
+		 * I​n​i​t​i​a​l​i​z​e​ ​A​u​t​o​p​i​l​o​t
+		 */
+		initializeAutopilot: string
+		/**
+		 * T​h​e​ ​s​i​n​g​l​e​ ​b​u​i​l​t​-​i​n​ ​s​t​r​a​t​e​g​y​:​ ​t​r​a​d​e​ ​t​h​e​ ​t​o​p​ ​H​y​p​e​r​l​i​q​u​i​d​ ​p​a​i​r​s​ ​b​y​ ​v​o​l​u​m​e​,​ ​c​o​n​f​i​r​m​e​d​ ​w​i​t​h​ ​r​a​w​ ​c​a​n​d​l​e​s​.
+		 */
+		createStrategyDesc: string
 	}
 	metricTooltip: {
 		/**
@@ -3583,17 +3617,9 @@ type RootTranslation = {
 		 */
 		configureApi: string
 		/**
-		 * C​o​n​f​i​g​u​r​e​ ​W​a​l​l​e​t
-		 */
-		configureWallet: string
-		/**
 		 * C​h​o​o​s​e​ ​Y​o​u​r​ ​A​I​ ​P​r​o​v​i​d​e​r
 		 */
 		chooseProvider: string
-		/**
-		 * U​s​e​ ​y​o​u​r​ ​o​w​n​ ​A​P​I​ ​k​e​y​ ​f​o​r​ ​D​e​e​p​S​e​e​k​,​ ​O​p​e​n​A​I​,​ ​G​o​o​g​l​e​,​ ​o​r​ ​a​n​y​ ​O​p​e​n​A​I​-​c​o​m​p​a​t​i​b​l​e​ ​e​n​d​p​o​i​n​t​.
-		 */
-		claw402EntryDesc: string
 		/**
 		 * O​t​h​e​r​ ​A​P​I​ ​P​r​o​v​i​d​e​r​s
 		 */
@@ -3603,17 +3629,9 @@ type RootTranslation = {
 		 */
 		otherApiEntryDesc: string
 		/**
-		 * B​r​i​n​g​ ​y​o​u​r​ ​o​w​n​ ​A​P​I​ ​k​e​y​ ​·​ ​A​l​l​ ​m​a​j​o​r​ ​A​I​ ​m​o​d​e​l​s
-		 */
-		payPerCall: string
-		/**
 		 * B​e​s​t
 		 */
 		recommended: string
-		/**
-		 * S​u​p​p​o​r​t​s​ ​a​l​l​ ​m​a​j​o​r​ ​A​I​ ​m​o​d​e​l​s​ ​w​i​t​h​ ​y​o​u​r​ ​o​w​n​ ​A​P​I​ ​k​e​y​s
-		 */
-		allModelsClaw: string
 		/**
 		 * C​h​o​o​s​e​ ​A​I​ ​M​o​d​e​l
 		 */
@@ -3622,46 +3640,6 @@ type RootTranslation = {
 		 * C​o​n​f​i​g​u​r​e​ ​a​n​y​ ​s​u​p​p​o​r​t​e​d​ ​m​o​d​e​l​.​ ​S​w​i​t​c​h​ ​a​n​y​t​i​m​e​ ​a​f​t​e​r​ ​s​e​t​u​p​.
 		 */
 		allModelsUnified: string
-		/**
-		 * S​e​t​u​p​ ​W​a​l​l​e​t
-		 */
-		setupWallet: string
-		/**
-		 * C​l​a​w​4​0​2​ ​u​s​e​s​ ​U​S​D​C​ ​o​n​ ​B​a​s​e​ ​c​h​a​i​n​.​ ​Y​o​u​ ​n​e​e​d​ ​a​n​ ​E​V​M​ ​w​a​l​l​e​t​.
-		 */
-		walletInfo: string
-		/**
-		 * E​x​p​o​r​t​ ​p​r​i​v​a​t​e​ ​k​e​y​ ​f​r​o​m​ ​M​e​t​a​M​a​s​k​,​ ​R​a​b​b​y​,​ ​e​t​c​.
-		 */
-		exportKey: string
-		/**
-		 * R​e​c​o​m​m​e​n​d​e​d​:​ ​c​r​e​a​t​e​ ​a​ ​d​e​d​i​c​a​t​e​d​ ​w​a​l​l​e​t​ ​w​i​t​h​ ​a​ ​s​m​a​l​l​ ​U​S​D​C​ ​b​a​l​a​n​c​e
-		 */
-		dedicatedWallet: string
-		/**
-		 * W​a​l​l​e​t​ ​P​r​i​v​a​t​e​ ​K​e​y​ ​(​B​a​s​e​ ​C​h​a​i​n​ ​E​V​M​)
-		 */
-		walletPrivateKey: string
-		/**
-		 * P​r​i​v​a​t​e​ ​k​e​y​ ​i​s​ ​o​n​l​y​ ​u​s​e​d​ ​l​o​c​a​l​l​y​ ​f​o​r​ ​s​i​g​n​i​n​g​.​ ​N​e​v​e​r​ ​u​p​l​o​a​d​e​d​.​ ​N​o​ ​E​T​H​ ​o​r​ ​g​a​s​ ​n​e​e​d​e​d​.
-		 */
-		privateKeyNote: string
-		/**
-		 * H​o​w​ ​t​o​ ​F​u​n​d​ ​U​S​D​C
-		 */
-		howToFundUsdc: string
-		/**
-		 * W​i​t​h​d​r​a​w​ ​U​S​D​C​ ​f​r​o​m​ ​e​x​c​h​a​n​g​e​ ​(​B​i​n​a​n​c​e​/​O​K​X​/​C​o​i​n​b​a​s​e​)​ ​t​o​ ​y​o​u​r​ ​w​a​l​l​e​t
-		 */
-		fundStep1: string
-		/**
-		 * S​e​l​e​c​t​ ​B​a​s​e​ ​n​e​t​w​o​r​k​ ​(​v​e​r​y​ ​l​o​w​ ​f​e​e​s​)
-		 */
-		fundStep2: string
-		/**
-		 * $​5​-​1​0​ ​U​S​D​C​ ​l​a​s​t​s​ ​a​ ​l​o​n​g​ ​t​i​m​e​ ​(​~​$​0​.​0​0​3​/​c​a​l​l​)
-		 */
-		fundStep3: string
 		/**
 		 * B​a​c​k
 		 */
@@ -3694,46 +3672,6 @@ type RootTranslation = {
 		 * V​a​l​i​d​a​t​i​n​g​.​.​.
 		 */
 		validating: string
-		/**
-		 * W​a​l​l​e​t​ ​A​d​d​r​e​s​s
-		 */
-		walletAddress: string
-		/**
-		 * B​a​s​e​ ​U​S​D​C​ ​B​a​l​a​n​c​e
-		 */
-		usdcBalance: string
-		/**
-		 * c​l​a​w​4​0​2​ ​C​o​n​n​e​c​t​e​d
-		 */
-		claw402Connected: string
-		/**
-		 * c​l​a​w​4​0​2​ ​U​n​r​e​a​c​h​a​b​l​e
-		 */
-		claw402Unreachable: string
-		/**
-		 * D​e​p​o​s​i​t​ ​U​S​D​C​ ​t​o​ ​t​h​i​s​ ​a​d​d​r​e​s​s​ ​o​n​ ​B​a​s​e​ ​c​h​a​i​n
-		 */
-		depositUsdc: string
-		/**
-		 * P​l​e​a​s​e​ ​a​d​d​ ​0​x​ ​a​t​ ​t​h​e​ ​b​e​g​i​n​n​i​n​g
-		 */
-		invalidKeyPrefix: string
-		/**
-		 * S​h​o​u​l​d​ ​b​e​ ​6​6​ ​c​h​a​r​a​c​t​e​r​s​,​ ​c​u​r​r​e​n​t​l​y
-		 */
-		invalidKeyLength: string
-		/**
-		 * C​o​n​t​a​i​n​s​ ​i​n​v​a​l​i​d​ ​c​h​a​r​a​c​t​e​r​s
-		 */
-		invalidKeyChars: string
-		/**
-		 * T​e​s​t​ ​C​o​n​n​e​c​t​i​o​n
-		 */
-		testConnection: string
-		/**
-		 * T​e​s​t​i​n​g​.​.​.
-		 */
-		testingConnection: string
 	}
 	exchangeConfig: {
 		/**
@@ -5651,7 +5589,7 @@ export type TranslationFunctions = {
 	 */
 	forgotAccount: () => LocalizedString
 	/**
-	 * ⚠️ This will permanently delete EVERYTHING: users, traders, strategies, AI model API keys, exchange API keys, and your CLAW402 wallet. Export anything you need to keep (especially wallet private keys) BEFORE continuing. Re-registration will NOT restore them. Continue?
+	 * ⚠️ This will permanently delete EVERYTHING: users, traders, strategies, AI model API keys, and exchange API keys. Export anything you need to keep (especially wallet private keys) BEFORE continuing. Re-registration will NOT restore them. Continue?
 	 */
 	forgotAccountConfirm: () => LocalizedString
 	/**
@@ -6203,7 +6141,7 @@ export type TranslationFunctions = {
 	 */
 	faqSupportedExchanges: () => LocalizedString
 	/**
-	 * CEX (Centralized): Binance Futures, Bybit, OKX, Bitget. DEX (Decentralized): Hyperliquid, Aster DEX, Lighter. Each exchange has different features - Binance has the most liquidity, Hyperliquid is fully on-chain with no KYC required. Check the documentation for setup guides for each exchange.
+	 * CEX (Centralized): Binance Futures, Bybit, OKX, Bitget. DEX (Decentralized): Aster DEX, Lighter. Each exchange has different features - Binance has the most liquidity, Hyperliquid is fully on-chain with no KYC required. Check the documentation for setup guides for each exchange.
 	 */
 	faqSupportedExchangesAnswer: () => LocalizedString
 	/**
@@ -6982,291 +6920,315 @@ export type TranslationFunctions = {
 		 */
 		loading: () => LocalizedString
 	}
-	strategyStudio: {
+	proposals: {
 		/**
-		 * Strategy Studio
+		 * Suggested strategy changes
 		 */
 		title: () => LocalizedString
 		/**
-		 * Configure and test trading strategies
+		 * The trader suggested these after reviewing its own record. Nothing changes until you approve. Approving cannot weaken the limits enforced at execution time.
+		 */
+		explainer: () => LocalizedString
+		/**
+		 * Approve
+		 */
+		approve: () => LocalizedString
+		/**
+		 * Reject
+		 */
+		reject: () => LocalizedString
+		/**
+		 * Applied. Running traders pick it up on their next cycle.
+		 */
+		approved: () => LocalizedString
+		/**
+		 * Could not apply this change
+		 */
+		approveFailed: () => LocalizedString
+		/**
+		 * Could not reject this proposal
+		 */
+		rejectFailed: () => LocalizedString
+		/**
+		 * increases risk
+		 */
+		increasesRisk: () => LocalizedString
+		/**
+		 * Expected effect
+		 */
+		expected: () => LocalizedString
+		/**
+		 * The model asked for {original} — pulled back to the allowed range.
+		 */
+		clamped: (arg: { original: unknown }) => LocalizedString
+		/**
+		 * This loosens a risk limit
+		 */
+		confirmRiskTitle: () => LocalizedString
+		/**
+		 * You are about to change {param} from {from} to {to}, which allows larger or more frequent exposure. Continue?
+		 */
+		confirmRiskBody: (arg: { from: unknown, param: unknown, to: unknown }) => LocalizedString
+	}
+	learning: {
+		/**
+		 * Learned lessons
+		 */
+		title: () => LocalizedString
+		/**
+		 * {active} active · {shadow} on probation
+		 */
+		counts: (arg: { active: unknown, shadow: unknown }) => LocalizedString
+		/**
+		 * Distilled from this account’s own closed trades. Only active lessons are shown to the model, and they are treated as priors — never as instructions that override risk limits.
+		 */
+		explainer: () => LocalizedString
+		/**
+		 * Nothing learned yet. Lessons appear after positions close.
+		 */
+		noLessons: () => LocalizedString
+		/**
+		 * any symbol
+		 */
+		anySymbol: () => LocalizedString
+		/**
+		 * active
+		 */
+		statusActive: () => LocalizedString
+		/**
+		 * probation
+		 */
+		statusShadow: () => LocalizedString
+		/**
+		 * confidence {confidence} · {n} observation(s)
+		 */
+		evidence: (arg: { confidence: unknown, n: unknown }) => LocalizedString
+		/**
+		 * Applies when
+		 */
+		appliesWhen: () => LocalizedString
+		/**
+		 * Use it
+		 */
+		promote: () => LocalizedString
+		/**
+		 * Stop using
+		 */
+		demote: () => LocalizedString
+		/**
+		 * Archive
+		 */
+		archive: () => LocalizedString
+		/**
+		 * Reflection log
+		 */
+		reflectionLog: () => LocalizedString
+		/**
+		 * {count} failed
+		 */
+		failedCount: (arg: { count: unknown }) => LocalizedString
+	}
+	strategyStudio: {
+		/**
+		 * NOFX Autopilot
+		 */
+		title: () => LocalizedString
+		/**
+		 * Autonomous market selection powered by top-volume Hyperliquid pairs and raw candles.
 		 */
 		subtitle: () => LocalizedString
 		/**
-		 * Strategies
+		 * Launch Autopilot
 		 */
-		strategies: () => LocalizedString
+		launchAutopilot: () => LocalizedString
 		/**
-		 * New
+		 * My strategies
 		 */
-		newStrategy: () => LocalizedString
-		/**
-		 * Strategy Type
-		 */
-		strategyType: () => LocalizedString
-		/**
-		 * AI Trading
-		 */
-		aiTrading: () => LocalizedString
-		/**
-		 * AI analyzes market and makes trading decisions
-		 */
-		aiTradingDesc: () => LocalizedString
-		/**
-		 * AI Grid Trading
-		 */
-		gridTrading: () => LocalizedString
-		/**
-		 * AI-controlled grid strategy for ranging markets
-		 */
-		gridTradingDesc: () => LocalizedString
-		/**
-		 * Grid Configuration
-		 */
-		gridConfig: () => LocalizedString
-		/**
-		 * Coin Source
-		 */
-		coinSource: () => LocalizedString
-		/**
-		 * Indicators
-		 */
-		indicators: () => LocalizedString
-		/**
-		 * Risk Control
-		 */
-		riskControl: () => LocalizedString
-		/**
-		 * Prompt Editor
-		 */
-		promptSections: () => LocalizedString
-		/**
-		 * Extra Prompt
-		 */
-		customPrompt: () => LocalizedString
-		/**
-		 * Save
-		 */
-		save: () => LocalizedString
-		/**
-		 * Saving...
-		 */
-		saving: () => LocalizedString
-		/**
-		 * Activate
-		 */
-		activate: () => LocalizedString
+		myStrategies: () => LocalizedString
 		/**
 		 * Active
 		 */
 		active: () => LocalizedString
 		/**
-		 * Default
+		 * Unsaved changes
 		 */
-		'default': () => LocalizedString
+		unsavedChanges: () => LocalizedString
 		/**
-		 * Prompt Preview
+		 * Save and use
 		 */
-		promptPreview: () => LocalizedString
+		saveAndUse: () => LocalizedString
 		/**
-		 * AI Test
+		 * Save
 		 */
-		aiTestRun: () => LocalizedString
+		save: () => LocalizedString
 		/**
-		 * System Prompt
+		 * Activate only
 		 */
-		systemPrompt: () => LocalizedString
-		/**
-		 * User Prompt
-		 */
-		userPrompt: () => LocalizedString
-		/**
-		 * Generate Prompt
-		 */
-		loadPrompt: () => LocalizedString
-		/**
-		 * Refresh
-		 */
-		refreshPrompt: () => LocalizedString
-		/**
-		 * Style
-		 */
-		promptVariant: () => LocalizedString
-		/**
-		 * Balanced
-		 */
-		balanced: () => LocalizedString
-		/**
-		 * Aggressive
-		 */
-		aggressive: () => LocalizedString
-		/**
-		 * Conservative
-		 */
-		conservative: () => LocalizedString
-		/**
-		 * Select AI Model
-		 */
-		selectModel: () => LocalizedString
-		/**
-		 * Run AI Test
-		 */
-		runTest: () => LocalizedString
-		/**
-		 * Running...
-		 */
-		running: () => LocalizedString
-		/**
-		 * AI Output
-		 */
-		aiOutput: () => LocalizedString
-		/**
-		 * Reasoning
-		 */
-		reasoning: () => LocalizedString
-		/**
-		 * Decisions
-		 */
-		decisions: () => LocalizedString
-		/**
-		 * Duration
-		 */
-		duration: () => LocalizedString
-		/**
-		 * Please configure AI model first
-		 */
-		noModel: () => LocalizedString
-		/**
-		 * Test with real AI, no trading
-		 */
-		testNote: () => LocalizedString
-		/**
-		 * Publish
-		 */
-		publishSettings: () => LocalizedString
-		/**
-		 * New Strategy
-		 */
-		newStrategyName: () => LocalizedString
-		/**
-		 * Strategy Copy
-		 */
-		strategyCopy: () => LocalizedString
-		/**
-		 * Strategy deleted
-		 */
-		strategyDeleted: () => LocalizedString
-		/**
-		 * Active strategy cannot be deleted
-		 */
-		cannotDeleteActiveStrategy: () => LocalizedString
-		/**
-		 * Delete this strategy?
-		 */
-		confirmDeleteStrategy: () => LocalizedString
-		/**
-		 * Confirm Delete
-		 */
-		confirmDelete: () => LocalizedString
+		activateOnly: () => LocalizedString
 		/**
 		 * Delete
 		 */
 		'delete': () => LocalizedString
 		/**
-		 * Cancel
+		 * Strategy saved and activated
 		 */
-		cancel: () => LocalizedString
-		/**
-		 * Strategy exported
-		 */
-		strategyExported: () => LocalizedString
-		/**
-		 * Invalid strategy file
-		 */
-		invalidStrategyFile: () => LocalizedString
-		/**
-		 * Imported
-		 */
-		imported: () => LocalizedString
-		/**
-		 * Strategy imported
-		 */
-		strategyImported: () => LocalizedString
+		strategySavedAndActivated: () => LocalizedString
 		/**
 		 * Strategy saved
 		 */
 		strategySaved: () => LocalizedString
 		/**
-		 * Import Strategy
+		 * Strategy activated
 		 */
-		importStrategy: () => LocalizedString
+		strategyActivated: () => LocalizedString
 		/**
-		 * New Strategy
+		 * Delete this strategy?
 		 */
-		newStrategyTooltip: () => LocalizedString
+		confirmDeleteStrategy: () => LocalizedString
 		/**
-		 * Export
+		 * Confirm delete
 		 */
-		'export': () => LocalizedString
+		confirmDelete: () => LocalizedString
 		/**
-		 * Duplicate
+		 * Cancel
 		 */
-		duplicate: () => LocalizedString
+		cancel: () => LocalizedString
 		/**
-		 * Delete
+		 * Strategy deleted
 		 */
-		deleteTooltip: () => LocalizedString
+		strategyDeleted: () => LocalizedString
 		/**
-		 * Public
+		 * One-line strategy note
 		 */
-		'public': () => LocalizedString
+		oneLineStrategyNote: () => LocalizedString
 		/**
-		 * Add strategy description...
+		 * Coin source
 		 */
-		addDescription: () => LocalizedString
+		coinSource: () => LocalizedString
 		/**
-		 * Unsaved
+		 * Auto (Top Hyperliquid volume)
 		 */
-		unsaved: () => LocalizedString
+		autoTopVolume: () => LocalizedString
 		/**
-		 * Discard
+		 * Static symbols
 		 */
-		discardChanges: () => LocalizedString
+		staticSymbols: () => LocalizedString
 		/**
-		 * Select or create a strategy
+		 * Comma-separated. These are the AI candidate coins each cycle. Use this for CEX (OKX / Binance).
 		 */
-		selectOrCreate: () => LocalizedString
+		staticSymbolsHint: () => LocalizedString
 		/**
-		 * Extra prompt appended to System Prompt for personalized trading style
+		 * Trades the top {limit} Hyperliquid pairs by 24h volume each cycle.
 		 */
-		customPromptDesc: () => LocalizedString
+		autoTopVolumeHint: (arg: { limit: unknown }) => LocalizedString
 		/**
-		 * Enter custom prompt...
+		 * Symbol pool
 		 */
-		customPromptPlaceholder: () => LocalizedString
+		symbolPool: () => LocalizedString
 		/**
-		 * Click to generate prompt preview
+		 * Hyperliquid tradable symbols
 		 */
-		generatePromptPreview: () => LocalizedString
+		symbolPoolHint: () => LocalizedString
 		/**
-		 * Click to run AI test
+		 * Refresh
 		 */
-		runAiTestHint: () => LocalizedString
+		refresh: () => LocalizedString
 		/**
-		 * Token Estimate
+		 * No markets available.
 		 */
-		tokenEstimate: () => LocalizedString
+		noMarketsAvailable: () => LocalizedString
 		/**
-		 * Token estimate exceeds 128K. AI requests may fail for some models.
+		 * Decision engine
 		 */
-		tokenExceedWarning: () => LocalizedString
+		decisionEngine: () => LocalizedString
 		/**
-		 * Estimating...
+		 * Agent mode (multi-turn tool calling)
 		 */
-		tokenEstimating: () => LocalizedString
+		agentMode: () => LocalizedString
 		/**
-		 * Based on 200K context
+		 * Instead of one request per cycle, the model works iteratively: it pulls the data it wants, then acts. It is given tools that place REAL orders the moment it calls them. Every risk limit still applies — leverage caps, position sizing, throttling and safe mode all run inside those tools.
 		 */
-		tokenTooltip: () => LocalizedString
+		agentModeHint: () => LocalizedString
+		/**
+		 * Learn from closed trades
+		 */
+		learningMode: () => LocalizedString
+		/**
+		 * After each position closes, the model reviews what it believed at entry against what actually happened, and records any transferable lesson. New lessons stay on probation until seen more than once, or until you promote them by hand.
+		 */
+		learningModeHint: () => LocalizedString
+		/**
+		 * Let it propose strategy changes
+		 */
+		allowProposals: () => LocalizedString
+		/**
+		 * The periodic review may suggest changes to the risk parameters above. Suggestions land in a review queue on the trader page — nothing changes until you approve, and approval cannot weaken the limits enforced at execution time.
+		 */
+		allowProposalsHint: () => LocalizedString
+		/**
+		 * Max lessons recalled
+		 */
+		maxLessons: () => LocalizedString
+		/**
+		 * Prompt budget
+		 */
+		lessonBudget: () => LocalizedString
+		/**
+		 * Reflection costs one extra AI call per closed trade, capped at 6 per hour.
+		 */
+		lessonBudgetHint: () => LocalizedString
+		/**
+		 * Advanced settings
+		 */
+		advancedSettings: () => LocalizedString
+		/**
+		 * Trading style
+		 */
+		tradingStyle: () => LocalizedString
+		/**
+		 * Raw candles
+		 */
+		rawCandles: () => LocalizedString
+		/**
+		 * Timeframe
+		 */
+		timeframe: () => LocalizedString
+		/**
+		 * Bars
+		 */
+		bars: () => LocalizedString
+		/**
+		 * Trading parameters
+		 */
+		tradingParameters: () => LocalizedString
+		/**
+		 * Max positions
+		 */
+		maxPositions: () => LocalizedString
+		/**
+		 * Leverage
+		 */
+		leverage: () => LocalizedString
+		/**
+		 * Entry confidence
+		 */
+		entryConfidence: () => LocalizedString
+		/**
+		 * Strategy note
+		 */
+		strategyNote: () => LocalizedString
+		/**
+		 * Example: only trade clean trends; skip entries when indicators conflict with candles.
+		 */
+		strategyNotePlaceholder: () => LocalizedString
+		/**
+		 * Initialize Autopilot
+		 */
+		initializeAutopilot: () => LocalizedString
+		/**
+		 * The single built-in strategy: trade the top Hyperliquid pairs by volume, confirmed with raw candles.
+		 */
+		createStrategyDesc: () => LocalizedString
 	}
 	metricTooltip: {
 		/**
@@ -7656,17 +7618,9 @@ export type TranslationFunctions = {
 		 */
 		configureApi: () => LocalizedString
 		/**
-		 * Configure Wallet
-		 */
-		configureWallet: () => LocalizedString
-		/**
 		 * Choose Your AI Provider
 		 */
 		chooseProvider: () => LocalizedString
-		/**
-		 * Use your own API key for DeepSeek, OpenAI, Google, or any OpenAI-compatible endpoint.
-		 */
-		claw402EntryDesc: () => LocalizedString
 		/**
 		 * Other API Providers
 		 */
@@ -7676,17 +7630,9 @@ export type TranslationFunctions = {
 		 */
 		otherApiEntryDesc: () => LocalizedString
 		/**
-		 * Bring your own API key · All major AI models
-		 */
-		payPerCall: () => LocalizedString
-		/**
 		 * Best
 		 */
 		recommended: () => LocalizedString
-		/**
-		 * Supports all major AI models with your own API keys
-		 */
-		allModelsClaw: () => LocalizedString
 		/**
 		 * Choose AI Model
 		 */
@@ -7695,46 +7641,6 @@ export type TranslationFunctions = {
 		 * Configure any supported model. Switch anytime after setup.
 		 */
 		allModelsUnified: () => LocalizedString
-		/**
-		 * Setup Wallet
-		 */
-		setupWallet: () => LocalizedString
-		/**
-		 * Claw402 uses USDC on Base chain. You need an EVM wallet.
-		 */
-		walletInfo: () => LocalizedString
-		/**
-		 * Export private key from MetaMask, Rabby, etc.
-		 */
-		exportKey: () => LocalizedString
-		/**
-		 * Recommended: create a dedicated wallet with a small USDC balance
-		 */
-		dedicatedWallet: () => LocalizedString
-		/**
-		 * Wallet Private Key (Base Chain EVM)
-		 */
-		walletPrivateKey: () => LocalizedString
-		/**
-		 * Private key is only used locally for signing. Never uploaded. No ETH or gas needed.
-		 */
-		privateKeyNote: () => LocalizedString
-		/**
-		 * How to Fund USDC
-		 */
-		howToFundUsdc: () => LocalizedString
-		/**
-		 * Withdraw USDC from exchange (Binance/OKX/Coinbase) to your wallet
-		 */
-		fundStep1: () => LocalizedString
-		/**
-		 * Select Base network (very low fees)
-		 */
-		fundStep2: () => LocalizedString
-		/**
-		 * $5-10 USDC lasts a long time (~$0.003/call)
-		 */
-		fundStep3: () => LocalizedString
 		/**
 		 * Back
 		 */
@@ -7767,46 +7673,6 @@ export type TranslationFunctions = {
 		 * Validating...
 		 */
 		validating: () => LocalizedString
-		/**
-		 * Wallet Address
-		 */
-		walletAddress: () => LocalizedString
-		/**
-		 * Base USDC Balance
-		 */
-		usdcBalance: () => LocalizedString
-		/**
-		 * claw402 Connected
-		 */
-		claw402Connected: () => LocalizedString
-		/**
-		 * claw402 Unreachable
-		 */
-		claw402Unreachable: () => LocalizedString
-		/**
-		 * Deposit USDC to this address on Base chain
-		 */
-		depositUsdc: () => LocalizedString
-		/**
-		 * Please add 0x at the beginning
-		 */
-		invalidKeyPrefix: () => LocalizedString
-		/**
-		 * Should be 66 characters, currently
-		 */
-		invalidKeyLength: () => LocalizedString
-		/**
-		 * Contains invalid characters
-		 */
-		invalidKeyChars: () => LocalizedString
-		/**
-		 * Test Connection
-		 */
-		testConnection: () => LocalizedString
-		/**
-		 * Testing...
-		 */
-		testingConnection: () => LocalizedString
 	}
 	exchangeConfig: {
 		/**

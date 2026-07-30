@@ -118,6 +118,20 @@ type TraderPosition struct {
 	Source             string  `gorm:"column:source;default:system" json:"source"`
 	CreatedAt          int64   `gorm:"column:created_at" json:"created_at"` // Unix milliseconds UTC
 	UpdatedAt          int64   `gorm:"column:updated_at" json:"updated_at"` // Unix milliseconds UTC
+
+	// Denormalised attribution pointers, maintained by PositionBuilder. They make
+	// the common question — "which reasoning opened this, and which closed it" —
+	// answerable without joining position_decision_links.
+	//
+	// EntryDecisionID records the FIRST decision to open the position and is never
+	// overwritten. ExitDecisionID records the LAST close and therefore freezes
+	// once the position reaches CLOSED. Exits are frequently not made by the AI
+	// (risk control, exchange-side SL/TP), so ExitDecisionID == 0 on a closed
+	// position is normal, not a gap — judging an entry only needs RealizedPnL.
+	EntryDecisionID int64 `gorm:"column:entry_decision_id;not null;default:0" json:"entry_decision_id"`
+	EntryIntentID   int64 `gorm:"column:entry_intent_id;not null;default:0" json:"entry_intent_id"`
+	ExitDecisionID  int64 `gorm:"column:exit_decision_id;not null;default:0" json:"exit_decision_id"`
+	ExitIntentID    int64 `gorm:"column:exit_intent_id;not null;default:0" json:"exit_intent_id"`
 }
 
 // TableName returns the table name
@@ -157,6 +171,14 @@ func (s *PositionStore) InitTables() error {
 					// Convert timestamp to Unix milliseconds (bigint)
 					s.db.Exec(fmt.Sprintf(`ALTER TABLE trader_positions ALTER COLUMN %s TYPE BIGINT USING EXTRACT(EPOCH FROM %s) * 1000`, col, col))
 				}
+			}
+
+			// This branch returns without running AutoMigrate, so columns added to
+			// TraderPosition after a table already exists in production would
+			// silently never be created — and the failure would surface much later
+			// as "column does not exist" on UPDATE. Add them explicitly.
+			for _, col := range []string{"entry_decision_id", "entry_intent_id", "exit_decision_id", "exit_intent_id"} {
+				s.db.Exec(fmt.Sprintf(`ALTER TABLE trader_positions ADD COLUMN IF NOT EXISTS %s BIGINT NOT NULL DEFAULT 0`, col))
 			}
 
 			// Just ensure index exists
@@ -506,6 +528,9 @@ func (s *PositionStore) CreateOpenPosition(pos *TraderPosition) error {
 			return err
 		}
 		if existingPos != nil {
+			// Report which row this merged into so callers (attribution) can
+			// reference it — otherwise pos.ID stays 0 on every merge path.
+			pos.ID = existingPos.ID
 			return s.UpdatePositionQuantityAndPrice(existingPos.ID, pos.Quantity, pos.EntryPrice, pos.Fee)
 		}
 		exists, err := s.ExistsWithExchangePositionID(pos.ExchangeID, pos.ExchangePositionID)
@@ -535,6 +560,7 @@ func (s *PositionStore) CreateOpenPosition(pos *TraderPosition) error {
 				return findErr
 			}
 			if existingPos != nil {
+				pos.ID = existingPos.ID
 				return s.UpdatePositionQuantityAndPrice(existingPos.ID, pos.Quantity, pos.EntryPrice, pos.Fee)
 			}
 			return nil
@@ -543,6 +569,70 @@ func (s *PositionStore) CreateOpenPosition(pos *TraderPosition) error {
 	}
 
 	return nil
+}
+
+// SetEntryDecisionIfEmpty records which decision first opened a position. The
+// WHERE clause makes it idempotent and enforces "first open wins" without a read
+// -modify-write, so replayed fills and later adds cannot overwrite the original.
+func (s *PositionStore) SetEntryDecisionIfEmpty(id, decisionID, intentID int64) error {
+	if id == 0 || (decisionID == 0 && intentID == 0) {
+		return nil
+	}
+	return s.db.Model(&TraderPosition{}).
+		Where("id = ? AND entry_decision_id = 0 AND entry_intent_id = 0", id).
+		Updates(map[string]interface{}{
+			"entry_decision_id": decisionID,
+			"entry_intent_id":   intentID,
+		}).Error
+}
+
+// BindCycleDecision backfills decision ids onto positions whose intent pointers
+// were written before the decision record existed. Matching goes through the
+// intent rows belonging to the cycle, so a position is only ever bound to the
+// decision that actually caused it.
+func (s *PositionStore) BindCycleDecision(traderID, cycleUID string, decisionID int64) error {
+	if cycleUID == "" || decisionID == 0 {
+		return nil
+	}
+	if !s.db.Migrator().HasTable(&DecisionIntent{}) {
+		return nil
+	}
+
+	intentIDs := s.db.Model(&DecisionIntent{}).
+		Select("id").
+		Where("trader_id = ? AND cycle_uid = ?", traderID, cycleUID)
+
+	if err := s.db.Model(&TraderPosition{}).
+		Where("trader_id = ? AND entry_decision_id = 0 AND entry_intent_id IN (?)", traderID, intentIDs).
+		Update("entry_decision_id", decisionID).Error; err != nil {
+		return fmt.Errorf("failed to bind entry decision: %w", err)
+	}
+
+	intentIDsExit := s.db.Model(&DecisionIntent{}).
+		Select("id").
+		Where("trader_id = ? AND cycle_uid = ?", traderID, cycleUID)
+
+	if err := s.db.Model(&TraderPosition{}).
+		Where("trader_id = ? AND exit_decision_id = 0 AND exit_intent_id IN (?)", traderID, intentIDsExit).
+		Update("exit_decision_id", decisionID).Error; err != nil {
+		return fmt.Errorf("failed to bind exit decision: %w", err)
+	}
+
+	return nil
+}
+
+// SetExitDecision records which decision closed a position. Unlike the entry
+// pointer this overwrites, so a sequence of partial closes leaves the last one.
+func (s *PositionStore) SetExitDecision(id, decisionID, intentID int64) error {
+	if id == 0 || (decisionID == 0 && intentID == 0) {
+		return nil
+	}
+	return s.db.Model(&TraderPosition{}).
+		Where("id = ?", id).
+		Updates(map[string]interface{}{
+			"exit_decision_id": decisionID,
+			"exit_intent_id":   intentID,
+		}).Error
 }
 
 // ClosePositionWithAccurateData closes a position with accurate data from exchange

@@ -12,11 +12,11 @@ services:
       # pprof profiling is bound to host loopback only; uncomment for local debug.
       # - "127.0.0.1:6060:6060"
     volumes:
-      # NOTE: .env is bind-mounted so the beginner-onboarding flow
-      # (persistBeginnerWalletEnv) can write CLAW402_WALLET_* back to the host
-      # file. Without this mount the wallet is regenerated on every container
-      # restart. For threat models where the .env file should not be reachable
-      # via container RCE, deploy via env vars only and remove this mount.
+      # NOTE: .env is bind-mounted because the app also loads it at runtime via
+      # godotenv (main.go), not just through env_file at compose time. Nothing
+      # writes back to it anymore. For threat models where the .env file should
+      # not be reachable via container RCE, deploy via env vars only and remove
+      # this mount.
       - ./.env:/app/.env
       - ./data:/app/data
       - /etc/localtime:/etc/localtime:ro

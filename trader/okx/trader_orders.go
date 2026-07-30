@@ -49,11 +49,15 @@ func (t *OKXTrader) OpenLong(symbol string, quantity float64, leverage int) (map
 		"instId":  instId,
 		"tdMode":  marginMode,
 		"side":    "buy",
-		"posSide": "long",
 		"ordType": "market",
 		"sz":      szStr,
 		"clOrdId": genOkxClOrdID(),
 		"tag":     okxTag,
+	}
+	// Only add posSide in hedge mode (long_short_mode); one-way (net_mode)
+	// accounts reject orders that include it.
+	if t.positionMode == "long_short_mode" {
+		body["posSide"] = "long"
 	}
 
 	data, err := t.doRequest("POST", okxOrderPath, body)
@@ -130,11 +134,15 @@ func (t *OKXTrader) OpenShort(symbol string, quantity float64, leverage int) (ma
 		"instId":  instId,
 		"tdMode":  marginMode,
 		"side":    "sell",
-		"posSide": "short",
 		"ordType": "market",
 		"sz":      szStr,
 		"clOrdId": genOkxClOrdID(),
 		"tag":     okxTag,
+	}
+	// Only add posSide in hedge mode (long_short_mode); one-way (net_mode)
+	// accounts reject orders that include it.
+	if t.positionMode == "long_short_mode" {
+		body["posSide"] = "short"
 	}
 
 	data, err := t.doRequest("POST", okxOrderPath, body)
@@ -197,9 +205,9 @@ func (t *OKXTrader) CloseLong(symbol string, quantity float64) (map[string]inter
 		logger.Infof("🔍 OKX position: symbol=%v, side=%v, positionAmt=%v, mgnMode=%v", pos["symbol"], pos["side"], pos["positionAmt"], pos["mgnMode"])
 		if pos["symbol"] == symbol {
 			side := pos["side"].(string)
-			// In net_mode, "long" means positive position
-			// In dual mode, check explicit "long" side
-			if side == "long" || (t.positionMode == "net_mode" && side == "long") {
+			// GetPositions already normalizes side to "long"/"short" for both
+			// hedge mode (explicit posSide) and net_mode (sign of `pos`).
+			if side == "long" {
 				actualQty = pos["positionAmt"].(float64)
 				posFound = true
 				if mgnMode, ok := pos["mgnMode"].(string); ok && mgnMode != "" {
@@ -428,12 +436,16 @@ func (t *OKXTrader) SetStopLoss(symbol string, positionSide string, quantity, st
 		"instId":      instId,
 		"tdMode":      marginMode,
 		"side":        side,
-		"posSide":     posSide,
 		"ordType":     "conditional",
 		"sz":          szStr,
 		"slTriggerPx": fmt.Sprintf("%.8f", stopPrice),
 		"slOrdPx":     "-1", // Market price
 		"tag":         okxTag,
+	}
+	// Only add posSide in hedge mode (long_short_mode); one-way (net_mode)
+	// accounts reject orders that include it.
+	if t.positionMode == "long_short_mode" {
+		body["posSide"] = posSide
 	}
 
 	_, err = t.doRequest("POST", okxAlgoOrderPath, body)
@@ -473,12 +485,16 @@ func (t *OKXTrader) SetTakeProfit(symbol string, positionSide string, quantity, 
 		"instId":      instId,
 		"tdMode":      marginMode,
 		"side":        side,
-		"posSide":     posSide,
 		"ordType":     "conditional",
 		"sz":          szStr,
 		"tpTriggerPx": fmt.Sprintf("%.8f", takeProfitPrice),
 		"tpOrdPx":     "-1", // Market price
 		"tag":         okxTag,
+	}
+	// Only add posSide in hedge mode (long_short_mode); one-way (net_mode)
+	// accounts reject orders that include it.
+	if t.positionMode == "long_short_mode" {
+		body["posSide"] = posSide
 	}
 
 	_, err = t.doRequest("POST", okxAlgoOrderPath, body)
@@ -841,12 +857,16 @@ func (t *OKXTrader) PlaceLimitOrder(req *types.LimitOrderRequest) (*types.LimitO
 		"instId":  instId,
 		"tdMode":  marginMode,
 		"side":    side,
-		"posSide": posSide,
 		"ordType": "limit",
 		"sz":      szStr,
 		"px":      fmt.Sprintf("%.8f", req.Price),
 		"clOrdId": genOkxClOrdID(),
 		"tag":     okxTag,
+	}
+	// Only add posSide in hedge mode (long_short_mode); one-way (net_mode)
+	// accounts reject orders that include it.
+	if t.positionMode == "long_short_mode" {
+		body["posSide"] = posSide
 	}
 
 	// Add reduce only if specified

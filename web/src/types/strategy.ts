@@ -63,6 +63,59 @@ export interface AIStrategyConfig {
   custom_prompt?: string;
   risk_control: RiskControlConfig;
   prompt_sections?: PromptSectionsConfig;
+  // Run each cycle as a multi-turn tool-calling loop instead of a single
+  // request/response. Opt-in.
+  agent_mode?: boolean;
+  learning?: LearningConfig;
+}
+
+// Controls whether the trader reflects on its own closed trades and feeds what
+// it concludes back into later decisions.
+export interface LearningConfig {
+  enabled: boolean;
+  // Caps on how much recalled memory reaches the prompt. These also bound the
+  // token cost of learning.
+  max_lessons?: number;
+  max_chars?: number;
+  // Let the periodic review suggest changes to this strategy's risk parameters.
+  // Suggestions only — nothing changes without human approval.
+  allow_proposals?: boolean;
+}
+
+// A conclusion the trader distilled from its own closed trades.
+export interface TraderLesson {
+  id: number;
+  trader_id: string;
+  lesson_type: string;
+  symbol: string;
+  side: string;
+  regime: string;
+  title: string;
+  statement: string;
+  applies_when: string;
+  rationale: string;
+  confidence: number;
+  support_count: number;
+  refute_count: number;
+  // shadow lessons are on probation and are never shown to the model.
+  status: 'shadow' | 'active' | 'archived' | string;
+  source: string;
+  inject_count: number;
+  first_seen_at: number;
+  last_seen_at: number;
+}
+
+// One entry in the per-trade reflection ledger, including failed attempts.
+export interface TradeReflection {
+  id: number;
+  position_id: number;
+  decision_id: number;
+  exit_time: number;
+  symbol: string;
+  side: string;
+  pnl: number;
+  verdict: string;
+  status: string;
 }
 
 export interface PublishStrategyConfig {
@@ -105,7 +158,7 @@ export interface GridStrategyConfig {
 }
 
 export interface CoinSourceConfig {
-  source_type: 'static' | 'ai500' | 'oi_top' | 'oi_low' | 'hyper_all' | 'hyper_main' | 'hyper_rank' | 'vergex_signal';
+  source_type: 'static' | 'ai500' | 'oi_top' | 'oi_low' | 'hyper_all' | 'hyper_main' | 'hyper_rank';
   static_coins?: string[];
   excluded_coins?: string[];   // List of excluded coins
   use_ai500: boolean;
@@ -120,10 +173,6 @@ export interface CoinSourceConfig {
   hyper_rank_category?: 'stock' | 'commodity' | 'index' | 'forex' | 'pre_ipo' | 'crypto' | 'all';
   hyper_rank_direction?: 'gainers' | 'losers' | 'volume';
   hyper_rank_limit?: number;
-  vergex_limit?: number;
-  vergex_market_type?: string;
-  vergex_chain?: string;
-  vergex_liq_band?: string;
   // Note: API URLs are now built automatically using nofxos_api_key from IndicatorConfig
 }
 
@@ -209,4 +258,27 @@ export interface RiskControlConfig {
   min_position_size: number;       // Min position size in USDT (CODE ENFORCED)
   min_risk_reward_ratio: number;   // Min take_profit / stop_loss ratio (AI guided)
   min_confidence: number;          // Min AI confidence to open position (AI guided)
+}
+
+// An AI-suggested change to one strategy parameter, awaiting human review.
+// Nothing changes until it is approved.
+export interface StrategyProposal {
+  id: number;
+  trader_id: string;
+  strategy_id: string;
+  param: string;
+  current_value: string;
+  proposed_value: string;
+  // Non-empty when the model asked for a value beyond the allowed range and it
+  // was pulled back to the boundary.
+  clamped_from: string;
+  rationale: string;
+  expected_effect: string;
+  // 'up' means the change loosens a risk limit — the UI asks for extra
+  // confirmation in that direction.
+  risk_direction: 'up' | 'down' | 'neutral' | string;
+  confidence: number;
+  status: string;
+  created_at: number;
+  expires_at: number;
 }
