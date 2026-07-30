@@ -63,10 +63,20 @@ func (t *OKXTrader) GetPositions() ([]map[string]interface{}, error) {
 		symbol := t.convertSymbolBack(pos.InstId)
 		logger.Infof("🔍 OKX symbol conversion: %s → %s", pos.InstId, symbol)
 
-		// Determine direction and ensure contractCount is positive
+		// Determine direction and ensure contractCount is positive.
+		// In hedge mode (long_short_mode) posSide is explicitly "long"/"short".
+		// In one-way mode (net_mode) posSide is "net" and direction instead
+		// comes from the sign of `pos` (positive = long, negative = short).
 		side := "long"
-		if pos.PosSide == "short" {
+		switch pos.PosSide {
+		case "short":
 			side = "short"
+		case "long":
+			side = "long"
+		default:
+			if contractCount < 0 {
+				side = "short"
+			}
 		}
 		// OKX short position's pos is negative, need to take absolute value
 		if contractCount < 0 {

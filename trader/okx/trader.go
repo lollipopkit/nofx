@@ -32,7 +32,6 @@ const (
 	okxAlgoOrderPath     = "/api/v5/trade/order-algo"
 	okxCancelAlgoPath    = "/api/v5/trade/cancel-algos"
 	okxAlgoPendingPath   = "/api/v5/trade/orders-algo-pending"
-	okxPositionModePath  = "/api/v5/account/set-position-mode"
 	okxAccountConfigPath = "/api/v5/account/config"
 )
 
@@ -133,17 +132,12 @@ func NewOKXTrader(apiKey, secretKey, passphrase string) *OKXTrader {
 		instrumentsCache: make(map[string]*OKXInstrument),
 	}
 
-	// Get current position mode first
+	// Detect current position mode. Both long_short_mode (hedge) and net_mode
+	// (one-way) are supported — order placement below adapts to whichever the
+	// account is actually set to, rather than forcing a switch.
 	if err := trader.detectPositionMode(); err != nil {
-		logger.Infof("⚠️ Failed to detect OKX position mode: %v, assuming dual mode", err)
-		trader.positionMode = "long_short_mode"
-	}
-
-	// Try to set dual position mode (only if not already)
-	if trader.positionMode != "long_short_mode" {
-		if err := trader.setPositionMode(); err != nil {
-			logger.Infof("⚠️ Failed to set OKX position mode: %v (current mode: %s)", err, trader.positionMode)
-		}
+		logger.Infof("⚠️ Failed to detect OKX position mode: %v, assuming one-way (net) mode", err)
+		trader.positionMode = "net_mode"
 	}
 
 	logger.Infof("✓ OKX trader initialized with position mode: %s, default margin mode: %s",
@@ -158,7 +152,17 @@ func (t *OKXTrader) marginMode() string {
 	return "isolated"
 }
 
-// detectPositionMode gets current position mode from account config
+// acctLv values from GET /api/v5/account/config: "1" = Spot mode (no margin/
+// derivatives trading allowed), "2" = Futures mode, "3" = Multi-currency
+// margin, "4" = Portfolio margin. Orders placed with tdMode=cross/isolated
+// against a Spot-mode account are rejected with sMsg "You can't complete
+// this request under your current account mode."
+const okxAcctLvSpotMode = "1"
+
+// detectPositionMode gets current position mode and account mode from
+// account config, warning up front if the account mode can't support the
+// margin orders this trader will place (cheaper to catch here than to only
+// find out after an order gets rejected).
 func (t *OKXTrader) detectPositionMode() error {
 	data, err := t.doRequest("GET", okxAccountConfigPath, nil)
 	if err != nil {
@@ -167,6 +171,7 @@ func (t *OKXTrader) detectPositionMode() error {
 
 	var configs []struct {
 		PosMode string `json:"posMode"`
+		AcctLv  string `json:"acctLv"`
 	}
 
 	if err := json.Unmarshal(data, &configs); err != nil {
@@ -176,28 +181,14 @@ func (t *OKXTrader) detectPositionMode() error {
 	if len(configs) > 0 {
 		t.positionMode = configs[0].PosMode
 		logger.Infof("✓ Detected OKX position mode: %s", t.positionMode)
-	}
 
-	return nil
-}
-
-// setPositionMode sets dual position mode
-func (t *OKXTrader) setPositionMode() error {
-	body := map[string]string{
-		"posMode": "long_short_mode", // Dual position mode
-	}
-
-	_, err := t.doRequest("POST", okxPositionModePath, body)
-	if err != nil {
-		// Ignore error if already in dual position mode
-		if strings.Contains(err.Error(), "already") || strings.Contains(err.Error(), "Position mode is not modified") {
-			logger.Infof("  ✓ OKX account is already in dual position mode")
-			return nil
+		if configs[0].AcctLv == okxAcctLvSpotMode {
+			logger.Infof("⚠️ OKX account mode is Spot/Simple (acctLv=1): margin/derivatives orders will be rejected with " +
+				"\"You can't complete this request under your current account mode.\" " +
+				"Upgrade Account Mode to at least Futures mode (or Single-/Multi-currency margin) in OKX account settings before trading.")
 		}
-		return err
 	}
 
-	logger.Infof("  ✓ OKX account switched to dual position mode")
 	return nil
 }
 
