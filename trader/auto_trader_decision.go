@@ -52,8 +52,111 @@ func (at *AutoTrader) saveDecision(record *store.DecisionRecord) error {
 		return err
 	}
 
+	at.bindCycleAttribution(record.ID)
+
 	logger.Infof("📝 Decision record saved: trader=%s, cycle=%d", at.id, at.cycleNumber)
 	return nil
+}
+
+// recordTradeIntent persists what this order was meant to do, tagged with the
+// current cycle. Returns the intent id, or 0 if nothing was recorded.
+//
+// Failures here are logged and swallowed: this runs between order submission and
+// stop-loss placement, and losing an attribution row must never be able to
+// interrupt that.
+func (at *AutoTrader) recordTradeIntent(symbol, action, positionSide string, quantity, price float64, leverage int, orderID string, actionRecord *store.DecisionAction) int64 {
+	if at.store == nil {
+		return 0
+	}
+
+	intent := &store.DecisionIntent{
+		TraderID:         at.id,
+		ExchangeID:       at.config.ExchangeID,
+		ExchangeType:     at.exchange,
+		CycleUID:         at.currentCycleUID,
+		Source:           store.IntentSourceAIDecision,
+		Symbol:           market.Normalize(symbol),
+		Side:             positionSide,
+		Action:           action,
+		IntendedQuantity: quantity,
+		IntendedPrice:    price,
+		Leverage:         leverage,
+		SubmittedOrderID: orderID,
+	}
+	if actionRecord != nil {
+		intent.ActionIndex = actionRecord.ActionIndex
+	}
+
+	if err := at.store.DecisionIntent().Create(intent); err != nil {
+		logger.Infof("  ⚠️ Failed to record decision intent: %v", err)
+		return 0
+	}
+	if actionRecord != nil {
+		actionRecord.IntentID = intent.ID
+		actionRecord.ExchangeOrderID = orderID
+	}
+	return intent.ID
+}
+
+// attributeSyncFill records an exact fill-to-decision link for the synchronous
+// order path, where the causing intent is known without any matching.
+// Best-effort: failures are logged only.
+func (at *AutoTrader) attributeSyncFill(positionID, intentID int64, role, orderID, symbol, side string, quantity, price, fee, realizedPnL float64) {
+	if at.store == nil || positionID == 0 || intentID == 0 {
+		return
+	}
+
+	link := &store.PositionDecisionLink{
+		TraderID:        at.id,
+		ExchangeID:      at.exchangeID,
+		PositionID:      positionID,
+		IntentID:        intentID,
+		CycleUID:        at.currentCycleUID,
+		Role:            role,
+		ExchangeTradeID: orderID,
+		Symbol:          symbol,
+		Side:            side,
+		Quantity:        quantity,
+		Price:           price,
+		Fee:             fee,
+		RealizedPnL:     realizedPnL,
+		TradeTimeMs:     time.Now().UTC().UnixMilli(),
+		MatchMethod:     string(store.MatchExactOrderID),
+	}
+	if err := at.store.DecisionLink().Attribute(link); err != nil {
+		logger.Infof("  ⚠️ Failed to record decision link: %v", err)
+		return
+	}
+
+	// The decision id is still unknown here; bindCycleAttribution fills it in at
+	// the end of the cycle via the intent's cycle_uid.
+	if role == store.LinkRoleEntry {
+		if err := at.store.Position().SetEntryDecisionIfEmpty(positionID, 0, intentID); err != nil {
+			logger.Infof("  ⚠️ Failed to set entry decision: %v", err)
+		}
+		return
+	}
+	if err := at.store.Position().SetExitDecision(positionID, 0, intentID); err != nil {
+		logger.Infof("  ⚠️ Failed to set exit decision: %v", err)
+	}
+}
+
+// bindCycleAttribution backfills the decision id onto the intents and links
+// written earlier in this cycle, which could not know it yet.
+func (at *AutoTrader) bindCycleAttribution(decisionID int64) {
+	if at.store == nil || decisionID == 0 || at.currentCycleUID == "" {
+		return
+	}
+	if err := at.store.DecisionIntent().BindCycle(at.id, at.currentCycleUID, decisionID, at.cycleNumber); err != nil {
+		logger.Infof("⚠️ Failed to bind decision intents: %v", err)
+	}
+	// Order sync can complete before the cycle does, so links may already exist.
+	if err := at.store.DecisionLink().BindCycle(at.id, at.currentCycleUID, decisionID); err != nil {
+		logger.Infof("⚠️ Failed to bind decision links: %v", err)
+	}
+	if err := at.store.Position().BindCycleDecision(at.id, at.currentCycleUID, decisionID); err != nil {
+		logger.Infof("⚠️ Failed to bind position decisions: %v", err)
+	}
 }
 
 // GetStatus gets system status (for API)
@@ -242,7 +345,7 @@ func (at *AutoTrader) GetPositions() ([]map[string]interface{}, error) {
 // recordAndConfirmOrder polls order status for actual fill data and records position
 // action: open_long, open_short, close_long, close_short
 // entryPrice: entry price when closing (0 when opening)
-func (at *AutoTrader) recordAndConfirmOrder(orderResult map[string]interface{}, symbol, action string, quantity float64, price float64, leverage int, entryPrice float64) {
+func (at *AutoTrader) recordAndConfirmOrder(orderResult map[string]interface{}, symbol, action string, quantity float64, price float64, leverage int, entryPrice float64, actionRecord *store.DecisionAction) {
 	if at.store == nil {
 		return
 	}
@@ -273,6 +376,12 @@ func (at *AutoTrader) recordAndConfirmOrder(orderResult map[string]interface{}, 
 	case "open_short", "close_short":
 		positionSide = "SHORT"
 	}
+
+	// Record the intent BEFORE the OrderSync early-return below, so all exchanges
+	// are covered by this single site. For the nine async exchanges the position
+	// row is created tens of seconds later in another goroutine with no decision
+	// context; this row is what lets that goroutine find its way back here.
+	intentID := at.recordTradeIntent(symbol, action, positionSide, quantity, price, leverage, orderID, actionRecord)
 
 	var actualPrice = price
 	var actualQty = quantity
@@ -342,7 +451,7 @@ func (at *AutoTrader) recordAndConfirmOrder(orderResult map[string]interface{}, 
 		orderID, action, actualPrice, actualQty, fee)
 
 	// Record position change with actual fill data (use normalized symbol)
-	at.recordPositionChange(orderID, normalizedSymbolForPosition, positionSide, action, actualQty, actualPrice, leverage, entryPrice, fee)
+	at.recordPositionChange(orderID, normalizedSymbolForPosition, positionSide, action, actualQty, actualPrice, leverage, entryPrice, fee, intentID)
 
 	// Send anonymous trade statistics for experience improvement (async, non-blocking)
 	// This helps us understand overall product usage across all deployments
@@ -358,7 +467,7 @@ func (at *AutoTrader) recordAndConfirmOrder(orderResult map[string]interface{}, 
 }
 
 // recordPositionChange records position change (create record on open, update record on close)
-func (at *AutoTrader) recordPositionChange(orderID, symbol, side, action string, quantity, price float64, leverage int, entryPrice float64, fee float64) {
+func (at *AutoTrader) recordPositionChange(orderID, symbol, side, action string, quantity, price float64, leverage int, entryPrice float64, fee float64, intentID int64) {
 	if at.store == nil {
 		return
 	}
@@ -386,6 +495,9 @@ func (at *AutoTrader) recordPositionChange(orderID, symbol, side, action string,
 			logger.Infof("  ⚠️ Failed to record position: %v", err)
 		} else {
 			logger.Infof("  📊 Position recorded [%s] %s %s @ %.4f", at.id[:8], symbol, side, price)
+			// Synchronous path: the causing intent is known outright, so this
+			// attribution is exact rather than time-window matched.
+			at.attributeSyncFill(pos.ID, intentID, store.LinkRoleEntry, orderID, symbol, side, quantity, price, fee, 0)
 		}
 
 	case "close_long", "close_short":
@@ -394,12 +506,22 @@ func (at *AutoTrader) recordPositionChange(orderID, symbol, side, action string,
 		// 1. If open position exists: close it properly
 		// 2. If no open position (e.g., table cleared): create a closed position record
 		posBuilder := store.NewPositionBuilder(at.store.Position())
-		if err := posBuilder.ProcessTrade(
-			at.id, at.exchangeID, at.exchange,
-			symbol, side, action,
-			quantity, price, fee, 0, // realizedPnL will be calculated
-			time.Now().UTC().UnixMilli(), orderID,
-		); err != nil {
+		if err := posBuilder.ProcessTradeCtx(store.TradeContext{
+			TraderID:     at.id,
+			ExchangeID:   at.exchangeID,
+			ExchangeType: at.exchange,
+			Symbol:       symbol,
+			Side:         side,
+			Action:       action,
+			Quantity:     quantity,
+			Price:        price,
+			Fee:          fee,
+			RealizedPnL:  0, // will be calculated
+			TradeTimeMs:  time.Now().UTC().UnixMilli(),
+			TradeID:      orderID,
+			// Known outright on this path — no matching needed.
+			DecisionIntentID: intentID,
+		}); err != nil {
 			logger.Infof("  ⚠️ Failed to process close position: %v", err)
 		} else {
 			logger.Infof("  ✅ Position closed [%s] %s %s @ %.4f", at.id[:8], symbol, side, price)

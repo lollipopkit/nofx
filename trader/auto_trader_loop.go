@@ -10,6 +10,8 @@ import (
 	"nofx/store"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // runCycle runs one trading cycle (using AI full decision-making)
@@ -38,6 +40,10 @@ func (at *AutoTrader) runCycle() error {
 		ExecutionLog: []string{},
 		Success:      true,
 	}
+
+	// Tag this cycle so orders placed below can be bound to the decision record
+	// once it exists and has an ID.
+	at.currentCycleUID = uuid.NewString()
 
 	// 1. Check if trading needs to be stopped
 	if time.Now().Before(at.stopUntil) {
@@ -99,6 +105,13 @@ func (at *AutoTrader) runCycle() error {
 
 	at.logInfof("📊 Account equity: %.2f USDT | Available: %.2f USDT | Positions: %d",
 		ctx.Account.TotalEquity, ctx.Account.AvailableBalance, ctx.Account.PositionCount)
+
+	// 5. Agent mode runs the whole cycle as a tool-calling loop, executing orders
+	// as it goes, so it returns here rather than falling through to the
+	// single-shot decision list below.
+	if at.config.StrategyConfig != nil && at.config.StrategyConfig.AgentMode {
+		return at.runAgentCycleAndSave(ctx, record)
+	}
 
 	// 5. Use strategy engine to call AI for decision
 	at.logInfof("🤖 Requesting AI analysis and decision... [Strategy Engine]")
@@ -262,17 +275,20 @@ func (at *AutoTrader) runCycle() error {
 		}
 
 		actionRecord := store.DecisionAction{
-			Action:     d.Action,
-			Symbol:     d.Symbol,
-			Quantity:   0,
-			Leverage:   d.Leverage,
-			Price:      0,
-			StopLoss:   d.StopLoss,
-			TakeProfit: d.TakeProfit,
-			Confidence: d.Confidence,
-			Reasoning:  d.Reasoning,
-			Timestamp:  time.Now().UTC(),
-			Success:    false,
+			// Throttled actions are appended too, so the index must follow the
+			// slice rather than the loop counter.
+			ActionIndex: len(record.Decisions),
+			Action:      d.Action,
+			Symbol:      d.Symbol,
+			Quantity:    0,
+			Leverage:    d.Leverage,
+			Price:       0,
+			StopLoss:    d.StopLoss,
+			TakeProfit:  d.TakeProfit,
+			Confidence:  d.Confidence,
+			Reasoning:   d.Reasoning,
+			Timestamp:   time.Now().UTC(),
+			Success:     false,
 		}
 
 		if reason := at.tradeThrottleReason(d, ctx, opensAllowedThisCycle); reason != "" {
@@ -601,8 +617,14 @@ func (at *AutoTrader) buildTradingContext() (*kernel.Context, error) {
 
 	// 7. Add recent closed trades (if store is available)
 	if at.store != nil {
+		// Match the same historical trader IDs the dashboard aggregates over.
+		// Without this the model is shown a strictly smaller sample than the user
+		// sees, which is exactly backwards for anything meant to learn from it.
+		traderIDs := []string{at.id}
+		traderIDPatterns := store.LegacyAutopilotTraderIDPatterns(at.name, at.userID)
+
 		// Get recent 10 closed trades for AI context
-		recentTrades, err := at.store.Position().GetRecentTrades(at.id, 10)
+		recentTrades, err := at.store.Position().GetRecentTradesByTraderFilters(traderIDs, traderIDPatterns, 10)
 		if err != nil {
 			at.logWarnf("⚠️ Failed to get recent trades: %v", err)
 		} else {
@@ -632,7 +654,7 @@ func (at *AutoTrader) buildTradingContext() (*kernel.Context, error) {
 			}
 		}
 		// Get trading statistics for AI context
-		stats, err := at.store.Position().GetFullStats(at.id)
+		stats, err := at.store.Position().GetFullStatsByTraderFilters(traderIDs, traderIDPatterns)
 		if err != nil {
 			at.logWarnf("⚠️ Failed to get trading stats: %v", err)
 		} else if stats == nil {
@@ -649,6 +671,7 @@ func (at *AutoTrader) buildTradingContext() (*kernel.Context, error) {
 				AvgWin:         stats.AvgWin,
 				AvgLoss:        stats.AvgLoss,
 				MaxDrawdownPct: stats.MaxDrawdownPct,
+				MaxDrawdownAbs: stats.MaxDrawdownAbs,
 			}
 			logger.Infof("📈 [%s] Trading stats: %d trades, %.1f%% win rate, PF=%.2f, Sharpe=%.2f, DD=%.1f%%",
 				at.name, stats.TotalTrades, stats.WinRate, stats.ProfitFactor, stats.SharpeRatio, stats.MaxDrawdownPct)

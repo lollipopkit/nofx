@@ -30,6 +30,8 @@ type Store struct {
 	grid           *GridStore
 	aiCharge       *AIChargeStore
 	telegramConfig TelegramConfigStore
+	decisionIntent *DecisionIntentStore
+	decisionLink   *DecisionLinkStore
 
 	mu sync.RWMutex
 }
@@ -145,6 +147,12 @@ func (s *Store) initTables() error {
 	}
 	if err := s.Position().InitTables(); err != nil {
 		return fmt.Errorf("failed to initialize position tables: %w", err)
+	}
+	if err := s.DecisionIntent().initTables(); err != nil {
+		return fmt.Errorf("failed to initialize decision intent tables: %w", err)
+	}
+	if err := s.DecisionLink().initTables(); err != nil {
+		return fmt.Errorf("failed to initialize decision link tables: %w", err)
 	}
 	if err := s.Strategy().initTables(); err != nil {
 		return fmt.Errorf("failed to initialize strategy tables: %w", err)
@@ -295,6 +303,26 @@ func (s *Store) AICharge() *AIChargeStore {
 		s.aiCharge = NewAIChargeStore(s.gdb)
 	}
 	return s.aiCharge
+}
+
+// DecisionIntent gets order-submission intent storage
+func (s *Store) DecisionIntent() *DecisionIntentStore {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.decisionIntent == nil {
+		s.decisionIntent = NewDecisionIntentStore(s.gdb)
+	}
+	return s.decisionIntent
+}
+
+// DecisionLink gets fill-to-decision attribution storage
+func (s *Store) DecisionLink() *DecisionLinkStore {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.decisionLink == nil {
+		s.decisionLink = NewDecisionLinkStore(s.gdb)
+	}
+	return s.decisionLink
 }
 
 // TelegramConfig gets Telegram bot configuration storage

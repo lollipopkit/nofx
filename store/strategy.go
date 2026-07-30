@@ -586,6 +586,10 @@ type StrategyConfig struct {
 	CustomPrompt   string               `json:"-"`
 	RiskControl    RiskControlConfig    `json:"-"`
 	PromptSections PromptSectionsConfig `json:"-"`
+	// AgentMode runs each cycle as a multi-turn tool-calling loop instead of a
+	// single request/response. Opt-in: existing strategies keep the single-shot
+	// behaviour until this is explicitly enabled.
+	AgentMode bool `json:"-"`
 
 	// Grid trading configuration (only used when StrategyType == "grid_trading")
 	GridConfig *GridStrategyConfig `json:"grid_config,omitempty"`
@@ -603,6 +607,7 @@ type AIStrategyConfig struct {
 	CustomPrompt   string               `json:"custom_prompt,omitempty"`
 	RiskControl    RiskControlConfig    `json:"risk_control"`
 	PromptSections PromptSectionsConfig `json:"prompt_sections,omitempty"`
+	AgentMode      bool                 `json:"agent_mode,omitempty"`
 }
 
 // PublishStrategyConfig contains settings shared by all strategy types.
@@ -640,6 +645,7 @@ func (c StrategyConfig) MarshalJSON() ([]byte, error) {
 			CustomPrompt:   c.CustomPrompt,
 			RiskControl:    c.RiskControl,
 			PromptSections: c.PromptSections,
+			AgentMode:      c.AgentMode,
 		}
 	}
 
@@ -661,6 +667,7 @@ func (c *StrategyConfig) UnmarshalJSON(data []byte) error {
 		CustomPrompt   *string               `json:"custom_prompt"`
 		RiskControl    *RiskControlConfig    `json:"risk_control"`
 		PromptSections *PromptSectionsConfig `json:"prompt_sections"`
+		AgentMode      *bool                 `json:"agent_mode"`
 	}
 
 	var raw rawStrategyConfig
@@ -679,6 +686,7 @@ func (c *StrategyConfig) UnmarshalJSON(data []byte) error {
 		c.CustomPrompt = raw.AIConfig.CustomPrompt
 		c.RiskControl = raw.AIConfig.RiskControl
 		c.PromptSections = raw.AIConfig.PromptSections
+		c.AgentMode = raw.AIConfig.AgentMode
 	} else {
 		if raw.CoinSource != nil {
 			c.CoinSource = *raw.CoinSource
@@ -694,6 +702,9 @@ func (c *StrategyConfig) UnmarshalJSON(data []byte) error {
 		}
 		if raw.PromptSections != nil {
 			c.PromptSections = *raw.PromptSections
+		}
+		if raw.AgentMode != nil {
+			c.AgentMode = *raw.AgentMode
 		}
 	}
 

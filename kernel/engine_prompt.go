@@ -557,6 +557,14 @@ func (e *StrategyEngine) BuildUserPrompt(ctx *Context) string {
 			winLossRatio = ctx.TradingStats.AvgWin / ctx.TradingStats.AvgLoss
 		}
 
+		// Percentage drawdown needs a starting-equity baseline. When that is
+		// unknown it is reported as 0, which would read as "no drawdown", so fall
+		// back to the absolute figure rather than showing a misleading 0%.
+		drawdownStr := fmt.Sprintf("%.1f%%", ctx.TradingStats.MaxDrawdownPct)
+		if ctx.TradingStats.MaxDrawdownPct == 0 && ctx.TradingStats.MaxDrawdownAbs > 0 {
+			drawdownStr = fmt.Sprintf("%.2f USDT", ctx.TradingStats.MaxDrawdownAbs)
+		}
+
 		if lang == LangChinese {
 			sb.WriteString("## Historical Trading Statistics\n")
 			sb.WriteString(fmt.Sprintf("Total Trades: %d | Profit Factor: %.2f | Sharpe: %.2f | Win/Loss Ratio: %.2f\n",
@@ -564,11 +572,11 @@ func (e *StrategyEngine) BuildUserPrompt(ctx *Context) string {
 				ctx.TradingStats.ProfitFactor,
 				ctx.TradingStats.SharpeRatio,
 				winLossRatio))
-			sb.WriteString(fmt.Sprintf("Total PnL: %+.2f USDT | Avg Win: +%.2f | Avg Loss: -%.2f | Max Drawdown: %.1f%%\n",
+			sb.WriteString(fmt.Sprintf("Total PnL: %+.2f USDT | Avg Win: +%.2f | Avg Loss: -%.2f | Max Drawdown: %s\n",
 				ctx.TradingStats.TotalPnL,
 				ctx.TradingStats.AvgWin,
 				ctx.TradingStats.AvgLoss,
-				ctx.TradingStats.MaxDrawdownPct))
+				drawdownStr))
 
 			// Performance hints based on profit factor, sharpe, and drawdown
 			if ctx.TradingStats.ProfitFactor >= 1.5 && ctx.TradingStats.SharpeRatio >= 1 {
@@ -587,11 +595,11 @@ func (e *StrategyEngine) BuildUserPrompt(ctx *Context) string {
 				ctx.TradingStats.ProfitFactor,
 				ctx.TradingStats.SharpeRatio,
 				winLossRatio))
-			sb.WriteString(fmt.Sprintf("Total PnL: %+.2f USDT | Avg Win: +%.2f | Avg Loss: -%.2f | Max Drawdown: %.1f%%\n",
+			sb.WriteString(fmt.Sprintf("Total PnL: %+.2f USDT | Avg Win: +%.2f | Avg Loss: -%.2f | Max Drawdown: %s\n",
 				ctx.TradingStats.TotalPnL,
 				ctx.TradingStats.AvgWin,
 				ctx.TradingStats.AvgLoss,
-				ctx.TradingStats.MaxDrawdownPct))
+				drawdownStr))
 
 			// Performance hints based on profit factor, sharpe, and drawdown
 			if ctx.TradingStats.ProfitFactor >= 1.5 && ctx.TradingStats.SharpeRatio >= 1 {

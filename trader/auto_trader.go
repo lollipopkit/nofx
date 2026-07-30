@@ -174,6 +174,11 @@ type AutoTrader struct {
 	consecutiveAIFailures int                // Consecutive AI call failures
 	safeMode              bool               // Safe mode: no new positions, protect existing ones
 	safeModeReason        string             // Why safe mode was activated
+	// currentCycleUID identifies the in-flight decision cycle. Orders are placed
+	// before the decision record exists (and therefore before it has an ID), so
+	// intents are tagged with this and bound to the real decision id at the end
+	// of the cycle.
+	currentCycleUID string
 }
 
 // NewAutoTrader creates an automatic trader

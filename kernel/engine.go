@@ -72,7 +72,8 @@ type TradingStats struct {
 	TotalPnL       float64 `json:"total_pnl"`        // Total profit/loss
 	AvgWin         float64 `json:"avg_win"`          // Average win
 	AvgLoss        float64 `json:"avg_loss"`         // Average loss
-	MaxDrawdownPct float64 `json:"max_drawdown_pct"` // Maximum drawdown (%)
+	MaxDrawdownPct float64 `json:"max_drawdown_pct"` // Maximum drawdown (%), 0 when the baseline is unknown
+	MaxDrawdownAbs float64 `json:"max_drawdown_abs"` // Maximum drawdown (USDT), always meaningful
 }
 
 // RecentOrder recently completed order (for AI input)

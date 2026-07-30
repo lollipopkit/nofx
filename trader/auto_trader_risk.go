@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"nofx/logger"
 	"nofx/market"
+	"nofx/store"
 	"strings"
 	"time"
 )
@@ -115,15 +116,19 @@ func (at *AutoTrader) checkPositionDrawdown() {
 
 // emergencyClosePosition emergency close position function
 func (at *AutoTrader) emergencyClosePosition(symbol, side string) error {
+	var order map[string]interface{}
+
 	switch side {
 	case "long":
-		order, err := at.trader.CloseLong(symbol, 0) // 0 = close all
+		var err error
+		order, err = at.trader.CloseLong(symbol, 0) // 0 = close all
 		if err != nil {
 			return err
 		}
 		logger.Infof("✅ Emergency close long position succeeded, order ID: %v", order["orderId"])
 	case "short":
-		order, err := at.trader.CloseShort(symbol, 0) // 0 = close all
+		var err error
+		order, err = at.trader.CloseShort(symbol, 0) // 0 = close all
 		if err != nil {
 			return err
 		}
@@ -132,7 +137,56 @@ func (at *AutoTrader) emergencyClosePosition(symbol, side string) error {
 		return fmt.Errorf("unknown position direction: %s", side)
 	}
 
+	// Record that risk control, not the AI, closed this. Without it the exit fill
+	// arriving later would be time-window matched against whatever decision
+	// happened to be nearby and blamed on reasoning that never asked for it.
+	at.recordRiskControlCloseIntent(symbol, side, order)
+
 	return nil
+}
+
+// recordRiskControlCloseIntent logs a non-AI close so attribution can tell it
+// apart from a decision-driven one. Best-effort: never blocks the close.
+func (at *AutoTrader) recordRiskControlCloseIntent(symbol, side string, order map[string]interface{}) {
+	if at.store == nil {
+		return
+	}
+
+	positionSide := "LONG"
+	action := "close_long"
+	if side == "short" {
+		positionSide = "SHORT"
+		action = "close_short"
+	}
+
+	var orderID string
+	if order != nil {
+		switch v := order["orderId"].(type) {
+		case nil:
+		case int64:
+			orderID = fmt.Sprintf("%d", v)
+		case float64:
+			orderID = fmt.Sprintf("%.0f", v)
+		case string:
+			orderID = v
+		default:
+			orderID = fmt.Sprintf("%v", v)
+		}
+	}
+
+	intent := &store.DecisionIntent{
+		TraderID:         at.id,
+		ExchangeID:       at.exchangeID,
+		ExchangeType:     at.exchange,
+		Source:           store.IntentSourceRiskControl,
+		Symbol:           market.Normalize(symbol),
+		Side:             positionSide,
+		Action:           action,
+		SubmittedOrderID: orderID,
+	}
+	if err := at.store.DecisionIntent().Create(intent); err != nil {
+		logger.Infof("⚠️ Failed to record risk-control close intent: %v", err)
+	}
 }
 
 // GetPeakPnLCache gets peak profit cache
