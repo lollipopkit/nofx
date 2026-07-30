@@ -317,7 +317,11 @@ function TraderRow({
         </div>
 
         {/* Actions */}
-        <div className="flex gap-1.5 md:gap-2 flex-nowrap overflow-x-auto items-center">
+        {/* The buttons grow via hover:scale-105, which overflows this scroll
+            container and pops both scrollbars in (overflow-x:auto forces
+            overflow-y from visible to auto). The p-1/-m-1 pair gives the
+            transform room without shifting the layout. */}
+        <div className="flex gap-1.5 md:gap-2 flex-nowrap overflow-x-auto overflow-y-hidden no-scrollbar items-center p-1 -m-1">
           <button
             onClick={() => {
               if (onTraderSelect) {
