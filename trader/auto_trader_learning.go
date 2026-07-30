@@ -158,11 +158,15 @@ func (at *AutoTrader) seedReflectionWatermark() {
 	if err != nil || len(positions) == 0 {
 		// No history at all: record a zero-position marker so the watermark is
 		// non-zero and the next tick proceeds normally.
-		_, _ = at.store.Lesson().BeginReflection(&store.TradeReflection{
+		marker, markerErr := at.store.Lesson().BeginReflection(&store.TradeReflection{
 			TraderID: at.id,
 			ExitTime: time.Now().UTC().UnixMilli(),
-			Status:   store.ReflectionSkipped,
 		})
+		if markerErr == nil && marker != nil {
+			// BeginReflection always writes "pending"; settle it so the marker
+			// is not mistaken for an in-flight reflection.
+			_ = at.store.Lesson().FinishReflection(marker.ID, store.ReflectionSkipped, "none", "", nil)
+		}
 		return
 	}
 
