@@ -3,6 +3,7 @@ package trader
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,6 +42,7 @@ func (at *AutoTrader) startLearningLoop() {
 			select {
 			case <-ticker.C:
 				at.reflectOnNewlyClosedTrades()
+				at.runBatchReviewIfDue()
 			case <-at.stopMonitorCh:
 				logger.Info("⏹ Stopped trade reflection loop")
 				return
@@ -58,6 +60,249 @@ func (at *AutoTrader) learningEnabled() bool {
 		return false
 	}
 	return at.store.Lesson().Available()
+}
+
+// batchReviewInterval is how often the consolidation pass runs. Merging and
+// retiring are only worth doing once a batch of new evidence has accumulated.
+const batchReviewInterval = 6 * time.Hour
+
+// batchReviewKey is the per-trader watermark for the consolidation pass.
+func (at *AutoTrader) batchReviewKey() string {
+	return "learning_batch_review_at:" + at.id
+}
+
+// runBatchReviewIfDue performs periodic upkeep on the lesson store: merging
+// duplicates, retiring what the record contradicts, and spotting patterns that
+// no single trade can reveal.
+//
+// Same isolation rules as per-trade reflection: never touches trading state,
+// every failure is logged and swallowed.
+func (at *AutoTrader) runBatchReviewIfDue() {
+	defer func() {
+		if r := recover(); r != nil {
+			logger.Warnf("⚠️ Batch review panicked: %v", r)
+		}
+	}()
+
+	if !at.learningEnabled() {
+		return
+	}
+	if !at.learningBusy.CompareAndSwap(false, true) {
+		return
+	}
+	defer at.learningBusy.Store(false)
+
+	nowMs := time.Now().UTC().UnixMilli()
+	lastRaw, err := at.store.GetSystemConfig(at.batchReviewKey())
+	if err != nil {
+		at.logWarnf("⚠️ Failed to read batch review watermark: %v", err)
+		return
+	}
+	if lastRaw != "" {
+		last, parseErr := strconv.ParseInt(lastRaw, 10, 64)
+		if parseErr == nil && nowMs-last < batchReviewInterval.Milliseconds() {
+			return
+		}
+	}
+
+	// Record the attempt before doing the work, so a failing pass cannot retry
+	// every minute.
+	if err := at.store.SetSystemConfig(at.batchReviewKey(), strconv.FormatInt(nowMs, 10)); err != nil {
+		at.logWarnf("⚠️ Failed to record batch review watermark: %v", err)
+		return
+	}
+
+	at.runBatchReview()
+}
+
+// runBatchReview executes one consolidation pass.
+func (at *AutoTrader) runBatchReview() {
+	lessons := at.store.Lesson()
+
+	existing, err := lessons.ListForConsolidation(at.id)
+	if err != nil {
+		at.logWarnf("⚠️ Failed to load lessons for consolidation: %v", err)
+		return
+	}
+
+	// Even with nothing to consolidate, scores still decay and stale lessons
+	// still need retiring — that half is pure Go and always worth running.
+	if len(existing) == 0 {
+		at.applyEviction()
+		return
+	}
+
+	input, ok := at.buildBatchReviewInput(existing)
+	if !ok {
+		at.applyEviction()
+		return
+	}
+
+	systemPrompt, userPrompt := kernel.BuildBatchReviewPrompt(input)
+
+	client := at.reflectClient
+	if client == nil {
+		client = at.mcpClient
+	}
+	if client == nil {
+		at.applyEviction()
+		return
+	}
+
+	raw, err := client.CallWithMessages(systemPrompt, userPrompt)
+	if at.store != nil {
+		if chargeErr := at.store.AICharge().RecordWithPurpose(at.id, at.aiModel, at.config.AIModel, store.AIChargeReflectBatch); chargeErr != nil {
+			at.logWarnf("⚠️ Failed to record batch review charge: %v", chargeErr)
+		}
+	}
+	if err != nil {
+		at.logWarnf("⚠️ Batch review LLM call failed: %v", err)
+		at.applyEviction()
+		return
+	}
+
+	knownIDs := make([]int64, 0, len(existing))
+	for _, lesson := range existing {
+		knownIDs = append(knownIDs, lesson.ID)
+	}
+
+	result, err := kernel.ParseBatchReviewResponse(raw, knownIDs, at.knownSymbols())
+	if err != nil {
+		at.logWarnf("⚠️ Could not parse batch review: %v", err)
+		at.applyEviction()
+		return
+	}
+
+	at.applyBatchReview(result)
+	at.applyEviction()
+}
+
+// buildBatchReviewInput assembles the consolidation prompt inputs.
+func (at *AutoTrader) buildBatchReviewInput(existing []store.TraderLesson) (kernel.BatchReviewInput, bool) {
+	traderIDs := []string{at.id}
+	patterns := store.LegacyAutopilotTraderIDPatterns(at.name, at.userID)
+
+	input := kernel.BatchReviewInput{KnownSymbols: at.knownSymbols()}
+
+	stats, err := at.store.Position().GetFullStatsByTraderFilters(traderIDs, patterns)
+	if err != nil || stats == nil || stats.TotalTrades == 0 {
+		// Cross-trade patterns need a record to be visible in.
+		return input, false
+	}
+	input.TotalTrades = stats.TotalTrades
+	input.WinRate = stats.WinRate
+	input.ProfitFactor = stats.ProfitFactor
+
+	if symbolStats, err := at.store.Position().GetSymbolStatsByTraderFilters(traderIDs, patterns, 10); err == nil {
+		for _, item := range symbolStats {
+			input.BySymbol = append(input.BySymbol, kernel.SymbolPerformance{
+				Symbol:      item.Symbol,
+				TotalTrades: item.TotalTrades,
+				WinRate:     item.WinRate,
+				TotalPnL:    item.TotalPnL,
+			})
+		}
+	}
+	if directionStats, err := at.store.Position().GetDirectionStatsByTraderFilters(traderIDs, patterns); err == nil {
+		for _, item := range directionStats {
+			input.ByDirection = append(input.ByDirection, kernel.DirectionPerformance{
+				Direction:   item.Side,
+				TotalTrades: item.TradeCount,
+				WinRate:     item.WinRate,
+				TotalPnL:    item.TotalPnL,
+			})
+		}
+	}
+
+	for _, lesson := range existing {
+		input.Existing = append(input.Existing, kernel.LessonSummary{
+			ID:           lesson.ID,
+			LessonType:   lesson.LessonType,
+			Symbol:       lesson.Symbol,
+			Side:         lesson.Side,
+			Statement:    lesson.Statement,
+			AppliesWhen:  lesson.AppliesWhen,
+			Status:       lesson.Status,
+			SupportCount: lesson.SupportCount,
+			RefuteCount:  lesson.RefuteCount,
+			Confidence:   lesson.Confidence,
+		})
+	}
+
+	// Pre-group textually similar lessons in Go so the prompt does not have to
+	// grow with the square of the lesson count.
+	for _, group := range store.GroupSimilarLessons(existing) {
+		ids := make([]int64, 0, len(group))
+		for _, lesson := range group {
+			ids = append(ids, lesson.ID)
+		}
+		input.SimilarGroups = append(input.SimilarGroups, ids)
+	}
+
+	return input, true
+}
+
+// applyBatchReview persists what the consolidation pass decided.
+func (at *AutoTrader) applyBatchReview(result *kernel.BatchReviewResult) {
+	if result == nil {
+		return
+	}
+	lessons := at.store.Lesson()
+
+	for _, merge := range result.Merges {
+		if err := lessons.Merge(at.id, merge.KeepID, merge.AbsorbIDs, merge.Statement, merge.AppliesWhen); err != nil {
+			at.logWarnf("⚠️ Failed to merge lessons into %d: %v", merge.KeepID, err)
+		}
+	}
+	for _, id := range result.PromoteIDs {
+		if err := lessons.SetStatus(at.id, id, store.LessonActive); err != nil {
+			at.logWarnf("⚠️ Failed to promote lesson %d: %v", id, err)
+		}
+	}
+	for _, item := range result.Retire {
+		if err := lessons.Refute(at.id, item.ID, item.RefutingPositionIDs); err != nil {
+			at.logWarnf("⚠️ Failed to refute lesson %d: %v", item.ID, err)
+		}
+	}
+	for _, item := range result.NewLessons {
+		lesson := &store.TraderLesson{
+			TraderID:    at.id,
+			UserID:      at.userID,
+			StrategyID:  at.config.StrategyID,
+			Scope:       "trader",
+			LessonType:  item.LessonType,
+			Symbol:      item.Symbol,
+			Side:        item.Side,
+			Timeframe:   item.Timeframe,
+			Regime:      item.Regime,
+			Title:       item.Title,
+			Statement:   item.Statement,
+			AppliesWhen: item.AppliesWhen,
+			Rationale:   item.Rationale,
+			Source:      store.LessonSourceBatch,
+		}
+		if _, err := lessons.UpsertReinforce(lesson); err != nil {
+			at.logWarnf("⚠️ Failed to store batch lesson: %v", err)
+		}
+	}
+
+	at.logInfof("🧠 Batch review: %d merge(s), %d promotion(s), %d refutation(s), %d new",
+		len(result.Merges), len(result.PromoteIDs), len(result.Retire), len(result.NewLessons))
+}
+
+// applyEviction refreshes scores and retires lessons that no longer earn their
+// place. Deterministic and independent of the LLM, so it runs even when the
+// consolidation call failed.
+func (at *AutoTrader) applyEviction() {
+	report, err := at.store.Lesson().RecomputeAndEvict(at.id)
+	if err != nil {
+		at.logWarnf("⚠️ Failed to recompute lesson scores: %v", err)
+		return
+	}
+	if report != nil && (report.Weak+report.Refuted+report.Stale+report.OverCap) > 0 {
+		at.logInfof("🧠 Retired lessons: %d weak, %d refuted, %d stale, %d over cap",
+			report.Weak, report.Refuted, report.Stale, report.OverCap)
+	}
 }
 
 // attachLessonsToContext fills ctx.Lessons for the single-shot prompt.

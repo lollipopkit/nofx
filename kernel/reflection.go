@@ -194,13 +194,28 @@ func ParseLessonsResponse(raw string, knownSymbols []string) (*ReflectionResult,
 		return nil, fmt.Errorf("returned %d lessons, limit is %d", len(result.Lessons), maxLessonsPerTrade)
 	}
 
+	cleaned, err := validateReflectionLessons(result.Lessons, knownSymbols)
+	if err != nil {
+		return nil, err
+	}
+	result.Lessons = cleaned
+
+	return &result, nil
+}
+
+// validateReflectionLessons whitelists every field of every lesson.
+//
+// It is all-or-nothing on purpose: partial acceptance would let malformed
+// output accumulate in a store that steers future trading, and a lesson that
+// was half-rejected is indistinguishable later from one that was written well.
+func validateReflectionLessons(lessons []ReflectionLesson, knownSymbols []string) ([]ReflectionLesson, error) {
 	allowedSymbols := make(map[string]bool, len(knownSymbols))
 	for _, sym := range knownSymbols {
 		allowedSymbols[strings.ToUpper(market.Normalize(strings.TrimSpace(sym)))] = true
 	}
 
-	cleaned := make([]ReflectionLesson, 0, len(result.Lessons))
-	for i, lesson := range result.Lessons {
+	cleaned := make([]ReflectionLesson, 0, len(lessons))
+	for i, lesson := range lessons {
 		lessonType := strings.ToLower(strings.TrimSpace(lesson.LessonType))
 		if !validLessonType(lessonType) {
 			return nil, fmt.Errorf("lesson #%d has invalid lesson_type %q", i+1, lesson.LessonType)
@@ -242,7 +257,245 @@ func ParseLessonsResponse(raw string, knownSymbols []string) (*ReflectionResult,
 
 		cleaned = append(cleaned, lesson)
 	}
-	result.Lessons = cleaned
+
+	return cleaned, nil
+}
+
+// ── Batch consolidation ─────────────────────────────────────────────────────
+
+// reReviewTag is the third and last tag in this system. Like <lessons> it is
+// deliberately distinct from the trading tags.
+var reReviewTag = regexp.MustCompile(`(?s)<review>(.*?)</review>`)
+
+const maxReviewNewLessons = 3
+
+// ReviewMerge folds several lessons into one.
+type ReviewMerge struct {
+	KeepID      int64   `json:"keep_id"`
+	AbsorbIDs   []int64 `json:"absorb_ids"`
+	Statement   string  `json:"statement"`
+	AppliesWhen string  `json:"applies_when"`
+}
+
+// ReviewRetire records evidence against a lesson.
+type ReviewRetire struct {
+	ID                  int64   `json:"id"`
+	Reason              string  `json:"reason"`
+	RefutingPositionIDs []int64 `json:"refuting_position_ids"`
+}
+
+// BatchReviewResult is the parsed consolidation response.
+type BatchReviewResult struct {
+	Merges     []ReviewMerge      `json:"merges"`
+	NewLessons []ReflectionLesson `json:"new_lessons"`
+	PromoteIDs []int64            `json:"promote_ids"`
+	Retire     []ReviewRetire     `json:"retire"`
+}
+
+// LessonSummary is one existing lesson as shown to the consolidation pass.
+type LessonSummary struct {
+	ID           int64
+	LessonType   string
+	Symbol       string
+	Side         string
+	Statement    string
+	AppliesWhen  string
+	Status       string
+	SupportCount int
+	RefuteCount  int
+	Confidence   float64
+}
+
+// SymbolPerformance is per-symbol aggregate context for consolidation.
+type SymbolPerformance struct {
+	Symbol      string
+	TotalTrades int
+	WinRate     float64
+	TotalPnL    float64
+}
+
+// DirectionPerformance is long-vs-short aggregate context.
+type DirectionPerformance struct {
+	Direction   string
+	TotalTrades int
+	WinRate     float64
+	TotalPnL    float64
+}
+
+// BatchReviewInput is everything the consolidation pass is given.
+type BatchReviewInput struct {
+	TotalTrades  int
+	WinRate      float64
+	ProfitFactor float64
+
+	BySymbol    []SymbolPerformance
+	ByDirection []DirectionPerformance
+
+	Existing []LessonSummary
+	// SimilarGroups are IDs the caller already found textually close, so the
+	// model only has to judge the suspicious pairs rather than every pair.
+	SimilarGroups [][]int64
+
+	KnownSymbols []string
+}
+
+// BuildBatchReviewPrompt builds the periodic consolidation prompts.
+func BuildBatchReviewPrompt(in BatchReviewInput) (systemPrompt, userPrompt string) {
+	var sb strings.Builder
+	sb.WriteString("You maintain the lesson memory of an automated trading system.\n\n")
+	sb.WriteString("You are given the account's aggregate performance and every lesson it currently holds. Your job is upkeep, not invention:\n")
+	sb.WriteString("1. Merge lessons that say the same thing, keeping the clearest wording.\n")
+	sb.WriteString("2. Retire lessons the record contradicts.\n")
+	sb.WriteString("3. Promote lessons that have proven themselves.\n")
+	sb.WriteString("4. Add a lesson ONLY for a pattern visible across many trades that no single trade could reveal — for example one direction or one instrument performing far worse than the rest.\n\n")
+	sb.WriteString(fmt.Sprintf("Add at most %d new lessons, and prefer adding none. ", maxReviewNewLessons))
+	sb.WriteString("Every id you reference must come from the lists below; ids that do not appear there are discarded.\n\n")
+	sb.WriteString("Respond with exactly one <review> block containing JSON and nothing else:\n\n")
+	sb.WriteString("<review>\n")
+	sb.WriteString(`{"merges":[{"keep_id":12,"absorb_ids":[19],"statement":"merged wording","applies_when":"condition"}],`)
+	sb.WriteString(`"new_lessons":[{"lesson_type":"entry|exit|sizing|timing|risk|instrument|meta","symbol":"","side":"","regime":"","title":"","statement":"","applies_when":"","rationale":""}],`)
+	sb.WriteString(`"promote_ids":[7],`)
+	sb.WriteString(`"retire":[{"id":9,"reason":"refuted","refuting_position_ids":[110]}]}`)
+	sb.WriteString("\n</review>\n")
+	systemPrompt = sb.String()
+
+	var ub strings.Builder
+	ub.WriteString("## Account record\n")
+	ub.WriteString(fmt.Sprintf("%d closed trades | win rate %.1f%% | profit factor %.2f\n\n",
+		in.TotalTrades, in.WinRate, in.ProfitFactor))
+
+	if len(in.ByDirection) > 0 {
+		ub.WriteString("## By direction\n")
+		for _, item := range in.ByDirection {
+			ub.WriteString(fmt.Sprintf("%s: %d trades | win rate %.1f%% | PnL %+.2f\n",
+				item.Direction, item.TotalTrades, item.WinRate, item.TotalPnL))
+		}
+		ub.WriteString("\n")
+	}
+
+	if len(in.BySymbol) > 0 {
+		ub.WriteString("## By symbol\n")
+		for _, item := range in.BySymbol {
+			ub.WriteString(fmt.Sprintf("%s: %d trades | win rate %.1f%% | PnL %+.2f\n",
+				item.Symbol, item.TotalTrades, item.WinRate, item.TotalPnL))
+		}
+		ub.WriteString("\n")
+	}
+
+	ub.WriteString("## Current lessons\n")
+	if len(in.Existing) == 0 {
+		ub.WriteString("(none)\n")
+	}
+	for _, lesson := range in.Existing {
+		scope := lesson.Symbol
+		if scope == "" {
+			scope = "any"
+		}
+		if lesson.Side != "" {
+			scope += "/" + lesson.Side
+		}
+		ub.WriteString(fmt.Sprintf("id=%d [%s|%s|%s] support=%d refute=%d conf=%.2f :: %s",
+			lesson.ID, lesson.LessonType, scope, lesson.Status,
+			lesson.SupportCount, lesson.RefuteCount, lesson.Confidence, lesson.Statement))
+		if lesson.AppliesWhen != "" {
+			ub.WriteString(" WHEN: " + lesson.AppliesWhen)
+		}
+		ub.WriteString("\n")
+	}
+	ub.WriteString("\n")
+
+	if len(in.SimilarGroups) > 0 {
+		ub.WriteString("## Possible duplicates (textually similar; judge whether they really say the same thing)\n")
+		for _, group := range in.SimilarGroups {
+			parts := make([]string, 0, len(group))
+			for _, id := range group {
+				parts = append(parts, fmt.Sprintf("%d", id))
+			}
+			ub.WriteString("ids: " + strings.Join(parts, ", ") + "\n")
+		}
+		ub.WriteString("\n")
+	}
+
+	ub.WriteString("Perform the upkeep. If nothing needs changing, return empty lists.\n")
+	userPrompt = ub.String()
+
+	return systemPrompt, userPrompt
+}
+
+// ParseBatchReviewResponse extracts and validates a consolidation response.
+//
+// Every referenced lesson id is checked against the set that was actually shown
+// to the model. Models invent plausible-looking ids, and acting on one would
+// silently mutate an unrelated lesson.
+func ParseBatchReviewResponse(raw string, knownLessonIDs []int64, knownSymbols []string) (*BatchReviewResult, error) {
+	match := reReviewTag.FindStringSubmatch(raw)
+	if len(match) < 2 {
+		return nil, fmt.Errorf("no <review> block in response")
+	}
+
+	payload := strings.TrimSpace(match[1])
+	payload = strings.TrimPrefix(payload, "```json")
+	payload = strings.TrimPrefix(payload, "```")
+	payload = strings.TrimSuffix(payload, "```")
+	payload = strings.TrimSpace(payload)
+
+	var result BatchReviewResult
+	if err := json.Unmarshal([]byte(payload), &result); err != nil {
+		return nil, fmt.Errorf("malformed review JSON: %w", err)
+	}
+
+	allowed := make(map[int64]bool, len(knownLessonIDs))
+	for _, id := range knownLessonIDs {
+		allowed[id] = true
+	}
+
+	merges := make([]ReviewMerge, 0, len(result.Merges))
+	for _, merge := range result.Merges {
+		if !allowed[merge.KeepID] {
+			continue
+		}
+		absorb := make([]int64, 0, len(merge.AbsorbIDs))
+		for _, id := range merge.AbsorbIDs {
+			if allowed[id] && id != merge.KeepID {
+				absorb = append(absorb, id)
+			}
+		}
+		if len(absorb) == 0 {
+			continue
+		}
+		merge.AbsorbIDs = absorb
+		merge.Statement = truncateForPrompt(merge.Statement, maxLessonStatement)
+		merge.AppliesWhen = truncateForPrompt(merge.AppliesWhen, maxLessonAppliesWhen)
+		merges = append(merges, merge)
+	}
+	result.Merges = merges
+
+	promote := make([]int64, 0, len(result.PromoteIDs))
+	for _, id := range result.PromoteIDs {
+		if allowed[id] {
+			promote = append(promote, id)
+		}
+	}
+	result.PromoteIDs = promote
+
+	retire := make([]ReviewRetire, 0, len(result.Retire))
+	for _, item := range result.Retire {
+		if !allowed[item.ID] {
+			continue
+		}
+		item.Reason = truncateForPrompt(item.Reason, 120)
+		retire = append(retire, item)
+	}
+	result.Retire = retire
+
+	if len(result.NewLessons) > maxReviewNewLessons {
+		result.NewLessons = result.NewLessons[:maxReviewNewLessons]
+	}
+	cleaned, err := validateReflectionLessons(result.NewLessons, knownSymbols)
+	if err != nil {
+		return nil, err
+	}
+	result.NewLessons = cleaned
 
 	return &result, nil
 }

@@ -135,3 +135,97 @@ func TestBuildTradeReflectionPromptLabelsReturnBasis(t *testing.T) {
 		t.Fatal("prompt must include the original reasoning")
 	}
 }
+
+// ── Batch consolidation ─────────────────────────────────────────────────────
+
+func wrapReview(body string) string {
+	return "preamble\n<review>\n" + body + "\n</review>\ntrailing"
+}
+
+// Models invent plausible-looking ids. Acting on one would silently mutate an
+// unrelated lesson, so every reference is checked against what was actually
+// shown.
+func TestParseBatchReviewDropsHallucinatedIDs(t *testing.T) {
+	raw := wrapReview(`{"merges":[{"keep_id":999,"absorb_ids":[1]}],
+		"promote_ids":[1,424242],
+		"retire":[{"id":7777,"reason":"refuted"}],
+		"new_lessons":[]}`)
+
+	result, err := ParseBatchReviewResponse(raw, []int64{1, 2, 3}, nil)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(result.Merges) != 0 {
+		t.Fatalf("merge onto an unknown survivor must be dropped, got %+v", result.Merges)
+	}
+	if len(result.PromoteIDs) != 1 || result.PromoteIDs[0] != 1 {
+		t.Fatalf("promote ids = %v, want only the known id 1", result.PromoteIDs)
+	}
+	if len(result.Retire) != 0 {
+		t.Fatalf("retiring an unknown lesson must be dropped, got %+v", result.Retire)
+	}
+}
+
+func TestParseBatchReviewKeepsValidMerge(t *testing.T) {
+	raw := wrapReview(`{"merges":[{"keep_id":1,"absorb_ids":[2,3,999],"statement":"merged"}],
+		"promote_ids":[],"retire":[],"new_lessons":[]}`)
+
+	result, err := ParseBatchReviewResponse(raw, []int64{1, 2, 3}, nil)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(result.Merges) != 1 {
+		t.Fatalf("got %d merges, want 1", len(result.Merges))
+	}
+	if len(result.Merges[0].AbsorbIDs) != 2 {
+		t.Fatalf("absorb ids = %v, want the two known ones", result.Merges[0].AbsorbIDs)
+	}
+}
+
+// A lesson cannot absorb itself; that would zero out its own evidence.
+func TestParseBatchReviewRejectsSelfMerge(t *testing.T) {
+	raw := wrapReview(`{"merges":[{"keep_id":1,"absorb_ids":[1]}],"promote_ids":[],"retire":[],"new_lessons":[]}`)
+
+	result, err := ParseBatchReviewResponse(raw, []int64{1}, nil)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(result.Merges) != 0 {
+		t.Fatalf("self-merge must be dropped, got %+v", result.Merges)
+	}
+}
+
+// New lessons from the batch pass go through the same whitelist as per-trade
+// ones — the consolidation path is not a way around validation.
+func TestParseBatchReviewValidatesNewLessons(t *testing.T) {
+	raw := wrapReview(`{"merges":[],"promote_ids":[],"retire":[],
+		"new_lessons":[{"lesson_type":"nonsense","statement":"whatever"}]}`)
+
+	if _, err := ParseBatchReviewResponse(raw, nil, nil); err == nil {
+		t.Fatal("invalid lesson_type from the batch pass must be rejected")
+	}
+}
+
+func TestParseBatchReviewCapsNewLessons(t *testing.T) {
+	raw := wrapReview(`{"merges":[],"promote_ids":[],"retire":[],
+		"new_lessons":[
+		 {"lesson_type":"entry","statement":"one"},
+		 {"lesson_type":"exit","statement":"two"},
+		 {"lesson_type":"risk","statement":"three"},
+		 {"lesson_type":"timing","statement":"four"},
+		 {"lesson_type":"meta","statement":"five"}]}`)
+
+	result, err := ParseBatchReviewResponse(raw, nil, nil)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(result.NewLessons) > maxReviewNewLessons {
+		t.Fatalf("got %d new lessons, cap is %d", len(result.NewLessons), maxReviewNewLessons)
+	}
+}
+
+func TestParseBatchReviewRequiresReviewTag(t *testing.T) {
+	if _, err := ParseBatchReviewResponse(`{"merges":[]}`, nil, nil); err == nil {
+		t.Fatal("a response without the <review> tag must be rejected")
+	}
+}

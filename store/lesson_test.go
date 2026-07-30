@@ -252,3 +252,177 @@ func TestLessonsAreScopedPerTrader(t *testing.T) {
 		t.Fatalf("t2 should have no active lessons yet, got %d", len(selected))
 	}
 }
+
+// ── Batch consolidation ─────────────────────────────────────────────────────
+
+// promoteLesson forces a lesson active for tests that need it in circulation.
+func promoteLesson(t *testing.T, s *LessonStore, traderID string, id int64) {
+	t.Helper()
+	if err := s.SetStatus(traderID, id, LessonActive); err != nil {
+		t.Fatalf("promote: %v", err)
+	}
+}
+
+// Merging must accumulate evidence, not discard it, and must leave a trail back
+// from the absorbed rows.
+func TestMergeAccumulatesEvidenceAndKeepsTrail(t *testing.T) {
+	lessons := newLessonFixture(t)
+
+	a, _ := lessons.UpsertReinforce(newLesson("t1", "entry", "BTCUSDT", "chase A", "Do not chase pumps."))
+	_, _ = lessons.UpsertReinforce(newLesson("t1", "entry", "BTCUSDT", "chase A", "Do not chase pumps."))
+	b, _ := lessons.UpsertReinforce(newLesson("t1", "entry", "BTCUSDT", "chase B", "Avoid buying extended moves."))
+
+	if err := lessons.Merge("t1", a.ID, []int64{b.ID}, "Do not buy extended moves.", "1h move > 5%"); err != nil {
+		t.Fatalf("merge: %v", err)
+	}
+
+	all, _ := lessons.List("t1", "", 10)
+	var survivor, absorbed *TraderLesson
+	for i := range all {
+		switch all[i].ID {
+		case a.ID:
+			survivor = &all[i]
+		case b.ID:
+			absorbed = &all[i]
+		}
+	}
+	if survivor == nil || absorbed == nil {
+		t.Fatal("both rows should still exist after a merge")
+	}
+	if survivor.SupportCount != 3 {
+		t.Fatalf("survivor support = %d, want 2+1=3", survivor.SupportCount)
+	}
+	if survivor.Statement != "Do not buy extended moves." {
+		t.Fatalf("merged wording not applied: %q", survivor.Statement)
+	}
+	if absorbed.Status != LessonArchived {
+		t.Fatalf("absorbed row status = %q, want archived", absorbed.Status)
+	}
+	if absorbed.MergedIntoID != a.ID {
+		t.Fatalf("absorbed row must point at the survivor, got %d", absorbed.MergedIntoID)
+	}
+}
+
+// Once refutations outweigh support the lesson must leave circulation.
+func TestRefutationsRetireALesson(t *testing.T) {
+	lessons := newLessonFixture(t)
+
+	l, _ := lessons.UpsertReinforce(newLesson("t1", "entry", "BTCUSDT", "bad idea", "Always buy the dip."))
+	_, _ = lessons.UpsertReinforce(newLesson("t1", "entry", "BTCUSDT", "bad idea", "Always buy the dip."))
+	promoteLesson(t, lessons, "t1", l.ID)
+
+	for i := 0; i < 2; i++ {
+		if err := lessons.Refute("t1", l.ID, []int64{int64(100 + i)}); err != nil {
+			t.Fatalf("refute: %v", err)
+		}
+	}
+
+	if _, err := lessons.RecomputeAndEvict("t1"); err != nil {
+		t.Fatalf("evict: %v", err)
+	}
+
+	all, _ := lessons.List("t1", "", 10)
+	if len(all) != 1 {
+		t.Fatalf("got %d lessons", len(all))
+	}
+	if all[0].Status != LessonArchived {
+		t.Fatalf("a refuted lesson must be archived, got %q", all[0].Status)
+	}
+}
+
+// Archived lessons are kept for audit and must not be re-litigated by later
+// consolidation passes.
+func TestConsolidationIgnoresArchivedLessons(t *testing.T) {
+	lessons := newLessonFixture(t)
+
+	l, _ := lessons.UpsertReinforce(newLesson("t1", "entry", "BTCUSDT", "old", "An old idea."))
+	if err := lessons.SetStatus("t1", l.ID, LessonArchived); err != nil {
+		t.Fatalf("archive: %v", err)
+	}
+
+	forReview, err := lessons.ListForConsolidation("t1")
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(forReview) != 0 {
+		t.Fatalf("archived lessons must be excluded, got %d", len(forReview))
+	}
+}
+
+// A lesson nobody has re-observed in a long time must fade out.
+func TestStaleLessonsAreRetired(t *testing.T) {
+	lessons := newLessonFixture(t)
+
+	l, _ := lessons.UpsertReinforce(newLesson("t1", "entry", "BTCUSDT", "ancient", "Something from long ago."))
+	_, _ = lessons.UpsertReinforce(newLesson("t1", "entry", "BTCUSDT", "ancient", "Something from long ago."))
+	promoteLesson(t, lessons, "t1", l.ID)
+
+	// Backdate well past the staleness threshold.
+	oldMs := time.Now().Add(-60 * 24 * time.Hour).UnixMilli()
+	if err := lessons.db.Model(&TraderLesson{}).Where("id = ?", l.ID).
+		Update("last_seen_at", oldMs).Error; err != nil {
+		t.Fatalf("backdate: %v", err)
+	}
+
+	report, err := lessons.RecomputeAndEvict("t1")
+	if err != nil {
+		t.Fatalf("evict: %v", err)
+	}
+	if report.Stale != 1 {
+		t.Fatalf("stale count = %d, want 1 (report: %+v)", report.Stale, report)
+	}
+}
+
+// The active set is capped so neither the table nor the consolidation prompt
+// can grow without bound.
+func TestActiveLessonsAreCapped(t *testing.T) {
+	lessons := newLessonFixture(t)
+
+	for i := 0; i < lessonMaxActive+8; i++ {
+		l := newLesson("t1", "entry", "", fmt.Sprintf("idea %d", i), fmt.Sprintf("Rule number %d.", i))
+		saved, err := lessons.UpsertReinforce(l)
+		if err != nil {
+			t.Fatalf("upsert: %v", err)
+		}
+		if _, err := lessons.UpsertReinforce(l); err != nil {
+			t.Fatalf("reinforce: %v", err)
+		}
+		promoteLesson(t, lessons, "t1", saved.ID)
+	}
+
+	report, err := lessons.RecomputeAndEvict("t1")
+	if err != nil {
+		t.Fatalf("evict: %v", err)
+	}
+	if report.OverCap != 8 {
+		t.Fatalf("over-cap evictions = %d, want 8 (report: %+v)", report.OverCap, report)
+	}
+
+	active, _ := lessons.List("t1", LessonActive, 200)
+	if len(active) != lessonMaxActive {
+		t.Fatalf("active lessons = %d, cap is %d", len(active), lessonMaxActive)
+	}
+}
+
+// Candidate grouping must find near-duplicates but not merge unrelated ideas,
+// otherwise the consolidation prompt either misses duplicates or grows to O(n²).
+func TestGroupSimilarLessonsFindsNearDuplicates(t *testing.T) {
+	input := []TraderLesson{
+		{ID: 1, LessonType: "entry", Symbol: "BTCUSDT", Statement: "Do not chase extended moves without a pullback"},
+		{ID: 2, LessonType: "entry", Symbol: "BTCUSDT", Statement: "Do not chase extended moves without pullback confirmation"},
+		{ID: 3, LessonType: "entry", Symbol: "BTCUSDT", Statement: "Reduce size when funding is deeply negative"},
+		{ID: 4, LessonType: "exit", Symbol: "BTCUSDT", Statement: "Do not chase extended moves without a pullback"},
+	}
+
+	groups := GroupSimilarLessons(input)
+	if len(groups) != 1 {
+		t.Fatalf("got %d groups, want 1 (groups: %+v)", len(groups), groups)
+	}
+	if len(groups[0]) != 2 {
+		t.Fatalf("group size = %d, want the two near-identical entry lessons", len(groups[0]))
+	}
+	ids := map[int64]bool{groups[0][0].ID: true, groups[0][1].ID: true}
+	if !ids[1] || !ids[2] {
+		t.Fatalf("wrong pair grouped: %+v", groups[0])
+	}
+}

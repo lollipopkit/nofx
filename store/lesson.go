@@ -61,6 +61,9 @@ const (
 	lessonMaxActivePerType = 2
 	lessonMaxGeneric       = 3
 	lessonPromoteAtSupport = 2
+	// lessonMaxActive caps what stays in circulation per trader. It bounds both
+	// the table and the size of the consolidation prompt.
+	lessonMaxActive = 40
 )
 
 // TraderLesson is a conclusion distilled from this account's own closed trades.
@@ -333,6 +336,278 @@ func (s *LessonStore) SetStatus(traderID string, id int64, status string) error 
 			"status":     status,
 			"updated_at": time.Now().UTC().UnixMilli(),
 		}).Error
+}
+
+// ── Batch consolidation ─────────────────────────────────────────────────────
+
+// ListForConsolidation returns the lessons a batch pass may act on: everything
+// still in circulation or on probation. Archived rows are excluded — they are
+// kept for audit, not for re-litigation.
+func (s *LessonStore) ListForConsolidation(traderID string) ([]TraderLesson, error) {
+	if !s.isAvailable() {
+		return nil, nil
+	}
+	var lessons []TraderLesson
+	err := s.db.Where("trader_id = ? AND status IN ?", traderID, []string{LessonActive, LessonShadow}).
+		Order("id ASC").
+		Find(&lessons).Error
+	if err != nil {
+		return nil, fmt.Errorf("failed to list lessons for consolidation: %w", err)
+	}
+	return lessons, nil
+}
+
+// Merge folds absorbed lessons into a survivor.
+//
+// Absorbed rows are archived rather than deleted and point at the survivor, so
+// the evidence trail behind a merged lesson stays walkable.
+func (s *LessonStore) Merge(traderID string, keepID int64, absorbIDs []int64, statement, appliesWhen string) error {
+	if !s.isAvailable() || keepID == 0 || len(absorbIDs) == 0 {
+		return nil
+	}
+
+	var keep TraderLesson
+	if err := s.db.Where("id = ? AND trader_id = ?", keepID, traderID).First(&keep).Error; err != nil {
+		return fmt.Errorf("failed to load survivor lesson %d: %w", keepID, err)
+	}
+
+	var absorbed []TraderLesson
+	if err := s.db.Where("id IN ? AND trader_id = ? AND id != ?", absorbIDs, traderID, keepID).
+		Find(&absorbed).Error; err != nil {
+		return fmt.Errorf("failed to load absorbed lessons: %w", err)
+	}
+	if len(absorbed) == 0 {
+		return nil
+	}
+
+	nowMs := time.Now().UTC().UnixMilli()
+	for _, other := range absorbed {
+		keep.SupportCount += other.SupportCount
+		keep.RefuteCount += other.RefuteCount
+		keep.EvidencePnL += other.EvidencePnL
+		keep.EvidencePositionIDs = appendEvidenceIDs(keep.EvidencePositionIDs, other.EvidencePositionIDs)
+		keep.EvidenceDecisionIDs = appendEvidenceIDs(keep.EvidenceDecisionIDs, other.EvidenceDecisionIDs)
+		if other.LastSeenAt > keep.LastSeenAt {
+			keep.LastSeenAt = other.LastSeenAt
+		}
+		if other.FirstSeenAt > 0 && (keep.FirstSeenAt == 0 || other.FirstSeenAt < keep.FirstSeenAt) {
+			keep.FirstSeenAt = other.FirstSeenAt
+		}
+	}
+
+	if strings.TrimSpace(statement) != "" {
+		keep.Statement = statement
+	}
+	if strings.TrimSpace(appliesWhen) != "" {
+		keep.AppliesWhen = appliesWhen
+	}
+	keep.Confidence = LessonConfidence(keep.SupportCount, keep.RefuteCount, keep.LastSeenAt, nowMs)
+	keep.Priority = keep.Confidence
+	keep.UpdatedAt = nowMs
+	if keep.Status == LessonShadow && keep.SupportCount >= lessonPromoteAtSupport {
+		keep.Status = LessonActive
+	}
+
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&keep).Error; err != nil {
+			return err
+		}
+		absorbedIDs := make([]int64, 0, len(absorbed))
+		for _, other := range absorbed {
+			absorbedIDs = append(absorbedIDs, other.ID)
+		}
+		return tx.Model(&TraderLesson{}).
+			Where("id IN ? AND trader_id = ?", absorbedIDs, traderID).
+			Updates(map[string]interface{}{
+				"status":         LessonArchived,
+				"merged_into_id": keepID,
+				"updated_at":     nowMs,
+			}).Error
+	})
+}
+
+// Refute records evidence against a lesson. Refutations lower confidence and,
+// once they outweigh support, retire it.
+func (s *LessonStore) Refute(traderID string, id int64, positionIDs []int64) error {
+	if !s.isAvailable() || id == 0 {
+		return nil
+	}
+	var lesson TraderLesson
+	if err := s.db.Where("id = ? AND trader_id = ?", id, traderID).First(&lesson).Error; err != nil {
+		return fmt.Errorf("failed to load lesson %d: %w", id, err)
+	}
+
+	nowMs := time.Now().UTC().UnixMilli()
+	lesson.RefuteCount++
+	if len(positionIDs) > 0 {
+		encoded, err := json.Marshal(positionIDs)
+		if err == nil {
+			lesson.EvidencePositionIDs = appendEvidenceIDs(lesson.EvidencePositionIDs, string(encoded))
+		}
+	}
+	lesson.Confidence = LessonConfidence(lesson.SupportCount, lesson.RefuteCount, lesson.LastSeenAt, nowMs)
+	lesson.Priority = lesson.Confidence
+	lesson.UpdatedAt = nowMs
+	return s.db.Save(&lesson).Error
+}
+
+// EvictionReport summarises what a consolidation pass retired.
+type EvictionReport struct {
+	Weak    int `json:"weak"`
+	Refuted int `json:"refuted"`
+	Stale   int `json:"stale"`
+	OverCap int `json:"over_cap"`
+}
+
+// RecomputeAndEvict refreshes every lesson's score and retires the ones that no
+// longer earn their place.
+//
+// All of it is deterministic Go: the model proposes merges and refutations, but
+// what survives is decided here. Retirement archives rather than deletes.
+func (s *LessonStore) RecomputeAndEvict(traderID string) (*EvictionReport, error) {
+	report := &EvictionReport{}
+	if !s.isAvailable() {
+		return report, nil
+	}
+
+	lessons, err := s.ListForConsolidation(traderID)
+	if err != nil {
+		return nil, err
+	}
+
+	nowMs := time.Now().UTC().UnixMilli()
+	dayMs := int64(24 * time.Hour / time.Millisecond)
+	survivors := make([]TraderLesson, 0, len(lessons))
+
+	for i := range lessons {
+		lesson := lessons[i]
+		lesson.Confidence = LessonConfidence(lesson.SupportCount, lesson.RefuteCount, lesson.LastSeenAt, nowMs)
+		lesson.Priority = lesson.Confidence
+		lesson.UpdatedAt = nowMs
+
+		age := nowMs - lesson.LastSeenAt
+		switch {
+		case lesson.RefuteCount >= lesson.SupportCount && lesson.RefuteCount >= 2:
+			lesson.Status = LessonArchived
+			report.Refuted++
+		case lesson.Confidence < 0.25 && lesson.SupportCount <= 1 && age > 7*dayMs:
+			lesson.Status = LessonArchived
+			report.Weak++
+		case age > 45*dayMs:
+			lesson.Status = LessonArchived
+			report.Stale++
+		default:
+			survivors = append(survivors, lesson)
+		}
+
+		if err := s.db.Save(&lesson).Error; err != nil {
+			return nil, fmt.Errorf("failed to update lesson %d: %w", lesson.ID, err)
+		}
+	}
+
+	// Hard cap on what stays in circulation. This bounds both the table and the
+	// size of the next consolidation prompt.
+	active := make([]TraderLesson, 0, len(survivors))
+	for _, lesson := range survivors {
+		if lesson.Status == LessonActive {
+			active = append(active, lesson)
+		}
+	}
+	if len(active) > lessonMaxActive {
+		sort.SliceStable(active, func(i, j int) bool { return active[i].Priority < active[j].Priority })
+		excess := active[:len(active)-lessonMaxActive]
+		ids := make([]int64, 0, len(excess))
+		for _, lesson := range excess {
+			ids = append(ids, lesson.ID)
+		}
+		if err := s.db.Model(&TraderLesson{}).
+			Where("id IN ?", ids).
+			Updates(map[string]interface{}{"status": LessonArchived, "updated_at": nowMs}).Error; err != nil {
+			return nil, fmt.Errorf("failed to evict over-cap lessons: %w", err)
+		}
+		report.OverCap = len(ids)
+	}
+
+	return report, nil
+}
+
+// GroupSimilarLessons buckets lessons that plausibly say the same thing.
+//
+// Candidate grouping is done here, not by the model: feeding every pair to an
+// LLM would make the consolidation prompt grow with the square of the lesson
+// count. Only the suspicious groups are worth an LLM opinion.
+func GroupSimilarLessons(lessons []TraderLesson) [][]TraderLesson {
+	buckets := map[string][]TraderLesson{}
+	for _, lesson := range lessons {
+		key := strings.ToLower(lesson.LessonType + "|" + lesson.Symbol + "|" + lesson.Side)
+		buckets[key] = append(buckets[key], lesson)
+	}
+
+	keys := make([]string, 0, len(buckets))
+	for key := range buckets {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+
+	groups := [][]TraderLesson{}
+	for _, key := range keys {
+		bucket := buckets[key]
+		if len(bucket) < 2 {
+			continue
+		}
+		used := make([]bool, len(bucket))
+		for i := range bucket {
+			if used[i] {
+				continue
+			}
+			group := []TraderLesson{bucket[i]}
+			used[i] = true
+			for j := i + 1; j < len(bucket); j++ {
+				if used[j] {
+					continue
+				}
+				if jaccardSimilarity(bucket[i].Statement, bucket[j].Statement) >= 0.5 {
+					group = append(group, bucket[j])
+					used[j] = true
+				}
+			}
+			if len(group) > 1 {
+				groups = append(groups, group)
+			}
+		}
+	}
+	return groups
+}
+
+// jaccardSimilarity compares two statements as word sets.
+func jaccardSimilarity(a, b string) float64 {
+	setA := wordSet(a)
+	setB := wordSet(b)
+	if len(setA) == 0 || len(setB) == 0 {
+		return 0
+	}
+	intersection := 0
+	for word := range setA {
+		if setB[word] {
+			intersection++
+		}
+	}
+	union := len(setA) + len(setB) - intersection
+	if union == 0 {
+		return 0
+	}
+	return float64(intersection) / float64(union)
+}
+
+func wordSet(s string) map[string]bool {
+	out := map[string]bool{}
+	for _, word := range strings.Fields(strings.ToLower(s)) {
+		word = strings.Trim(word, ".,;:!?\"'()[]")
+		if len(word) > 2 {
+			out[word] = true
+		}
+	}
+	return out
 }
 
 // ── Retrieval ───────────────────────────────────────────────────────────────

@@ -23,6 +23,7 @@ type AICharge struct {
 const (
 	AIChargeTrading      = "trading"
 	AIChargeReflectTrade = "reflect_trade"
+	AIChargeReflectBatch = "reflect_batch"
 )
 
 func (AICharge) TableName() string { return "ai_charges" }
