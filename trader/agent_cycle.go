@@ -78,6 +78,12 @@ func (at *AutoTrader) runAgentCycle(ctx *kernel.Context, record *store.DecisionR
 		return fmt.Errorf("no AI client configured")
 	}
 
+	// Same preparation the single-shot path performs. Without it the snapshot
+	// below is empty and the model concludes there is nothing to trade.
+	if err := kernel.PrepareContext(ctx, at.mcpClient, at.strategyEngine); err != nil {
+		return err
+	}
+
 	systemPrompt := at.buildAgentSystemPrompt()
 	userPrompt := at.strategyEngine.BuildUserPrompt(ctx)
 
