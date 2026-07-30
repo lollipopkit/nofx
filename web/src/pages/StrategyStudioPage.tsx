@@ -1117,6 +1117,107 @@ export function StrategyStudioPage() {
                 ) : null}
               </section>
 
+              <section className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-lighter p-4">
+                <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-nofx-text">
+                  <Sparkles className="h-4 w-4 text-nofx-gold" />
+                  {t('strategyStudio.decisionEngine', language)}
+                </div>
+
+                {/* Agent mode. The warning is not decoration: enabling this
+                    hands the model tools that place real orders. */}
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-3">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(aiConfig?.agent_mode)}
+                    onChange={(event) => patchAI({ agent_mode: event.target.checked })}
+                    className="mt-0.5 h-4 w-4 accent-nofx-gold"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm text-nofx-text">
+                      {t('strategyStudio.agentMode', language)}
+                    </span>
+                    <span className="mt-1 block text-xs text-nofx-text-muted">
+                      {t('strategyStudio.agentModeHint', language)}
+                    </span>
+                  </span>
+                </label>
+
+                {/* Learning */}
+                <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-3">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(aiConfig?.learning?.enabled)}
+                    onChange={(event) =>
+                      patchAI({
+                        learning: {
+                          ...(aiConfig?.learning || {}),
+                          enabled: event.target.checked,
+                        },
+                      })
+                    }
+                    className="mt-0.5 h-4 w-4 accent-nofx-gold"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm text-nofx-text">
+                      {t('strategyStudio.learningMode', language)}
+                    </span>
+                    <span className="mt-1 block text-xs text-nofx-text-muted">
+                      {t('strategyStudio.learningModeHint', language)}
+                    </span>
+                  </span>
+                </label>
+
+                {aiConfig?.learning?.enabled ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-4 rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-3">
+                    <label className="flex items-center gap-2 text-xs text-nofx-text-muted">
+                      {t('strategyStudio.maxLessons', language)}
+                      <select
+                        value={aiConfig?.learning?.max_lessons || 8}
+                        onChange={(event) =>
+                          patchAI({
+                            learning: {
+                              ...(aiConfig?.learning || { enabled: true }),
+                              max_lessons: Number(event.target.value),
+                            },
+                          })
+                        }
+                        className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg px-2 py-1 text-sm text-nofx-text"
+                      >
+                        {[4, 6, 8, 12, 16, 20].map((value) => (
+                          <option key={value} value={value}>
+                            {value}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex items-center gap-2 text-xs text-nofx-text-muted">
+                      {t('strategyStudio.lessonBudget', language)}
+                      <select
+                        value={aiConfig?.learning?.max_chars || 1200}
+                        onChange={(event) =>
+                          patchAI({
+                            learning: {
+                              ...(aiConfig?.learning || { enabled: true }),
+                              max_chars: Number(event.target.value),
+                            },
+                          })
+                        }
+                        className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg px-2 py-1 text-sm text-nofx-text"
+                      >
+                        {[600, 1200, 2000, 4000].map((value) => (
+                          <option key={value} value={value}>
+                            ~{Math.round(value / 4)} tokens
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <span className="text-xs text-nofx-text-muted">
+                      {t('strategyStudio.lessonBudgetHint', language)}
+                    </span>
+                  </div>
+                ) : null}
+              </section>
+
               <details className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-4">
                 <summary className="cursor-pointer text-sm font-semibold text-nofx-text">
                   {t('strategyStudio.advancedSettings', language)}

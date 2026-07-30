@@ -933,6 +933,23 @@ const id = {
     },
 
     // Strategy Studio Page
+    learning: {
+      title: 'Pelajaran yang dipelajari',
+      counts: '{active} aktif · {shadow} masa percobaan',
+      explainer:
+        'Disuling dari transaksi tertutup akun ini sendiri. Hanya pelajaran aktif yang ditunjukkan ke model, dan diperlakukan sebagai prior — tidak pernah sebagai instruksi yang mengesampingkan batas risiko.',
+      noLessons: 'Belum ada yang dipelajari. Pelajaran muncul setelah posisi ditutup.',
+      anySymbol: 'semua simbol',
+      statusActive: 'aktif',
+      statusShadow: 'percobaan',
+      evidence: 'keyakinan {confidence} · {n} observasi',
+      appliesWhen: 'Berlaku saat',
+      promote: 'Gunakan',
+      demote: 'Berhenti pakai',
+      archive: 'Arsipkan',
+      reflectionLog: 'Log refleksi',
+      failedCount: '{count} gagal',
+    },
     strategyStudio: {
       title: 'NOFX Autopilot',
       subtitle:
@@ -964,6 +981,17 @@ const id = {
       symbolPoolHint: 'Simbol yang dapat diperdagangkan di Hyperliquid',
       refresh: 'Refresh',
       noMarketsAvailable: 'Tidak ada pasar yang tersedia.',
+      decisionEngine: 'Mesin keputusan',
+      agentMode: 'Mode agent (tool calling multi-giliran)',
+      agentModeHint:
+        'Alih-alih satu permintaan per siklus, model bekerja iteratif: mengambil data yang dibutuhkan, lalu bertindak. Model diberi tool yang langsung menempatkan order NYATA begitu dipanggil. Semua batas risiko tetap berlaku — batas leverage, ukuran posisi, throttle, dan safe mode dijalankan di dalam tool tersebut.',
+      learningMode: 'Belajar dari transaksi yang ditutup',
+      learningModeHint:
+        'Setelah setiap posisi ditutup, model meninjau apa yang diyakininya saat masuk dibandingkan hasil sebenarnya, dan mencatat pelajaran yang dapat dipindahkan. Pelajaran baru berstatus percobaan sampai terlihat lebih dari sekali, atau sampai Anda mempromosikannya secara manual.',
+      maxLessons: 'Maks pelajaran dipanggil',
+      lessonBudget: 'Anggaran prompt',
+      lessonBudgetHint:
+        'Refleksi menambah satu panggilan AI per transaksi tertutup, maksimum 6 per jam.',
       advancedSettings: 'Pengaturan lanjutan',
       tradingStyle: 'Gaya trading',
       rawCandles: 'Candle mentah',

@@ -63,6 +63,56 @@ export interface AIStrategyConfig {
   custom_prompt?: string;
   risk_control: RiskControlConfig;
   prompt_sections?: PromptSectionsConfig;
+  // Run each cycle as a multi-turn tool-calling loop instead of a single
+  // request/response. Opt-in.
+  agent_mode?: boolean;
+  learning?: LearningConfig;
+}
+
+// Controls whether the trader reflects on its own closed trades and feeds what
+// it concludes back into later decisions.
+export interface LearningConfig {
+  enabled: boolean;
+  // Caps on how much recalled memory reaches the prompt. These also bound the
+  // token cost of learning.
+  max_lessons?: number;
+  max_chars?: number;
+}
+
+// A conclusion the trader distilled from its own closed trades.
+export interface TraderLesson {
+  id: number;
+  trader_id: string;
+  lesson_type: string;
+  symbol: string;
+  side: string;
+  regime: string;
+  title: string;
+  statement: string;
+  applies_when: string;
+  rationale: string;
+  confidence: number;
+  support_count: number;
+  refute_count: number;
+  // shadow lessons are on probation and are never shown to the model.
+  status: 'shadow' | 'active' | 'archived' | string;
+  source: string;
+  inject_count: number;
+  first_seen_at: number;
+  last_seen_at: number;
+}
+
+// One entry in the per-trade reflection ledger, including failed attempts.
+export interface TradeReflection {
+  id: number;
+  position_id: number;
+  decision_id: number;
+  exit_time: number;
+  symbol: string;
+  side: string;
+  pnl: number;
+  verdict: string;
+  status: string;
 }
 
 export interface PublishStrategyConfig {

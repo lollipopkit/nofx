@@ -12,6 +12,7 @@ import { LogOut, Loader2, Eye, EyeOff, Copy, Check } from 'lucide-react'
 import { DeepVoidBackground } from '../components/common/DeepVoidBackground'
 import { NofxSelect } from '../components/ui/select'
 import { GridRiskPanel } from '../components/strategy/GridRiskPanel'
+import { LessonsPanel } from '../components/strategy/LessonsPanel'
 import type {
     SystemStatus,
     AccountInfo,
@@ -551,6 +552,14 @@ export function TraderDashboardPage({
                             language={language}
                             refreshInterval={5000}
                         />
+                    </div>
+                )}
+
+                {/* Lessons the trader distilled from its own closed trades.
+                    Renders nothing until there is something to show. */}
+                {selectedTraderId && (
+                    <div className="mb-6 animate-slide-in" style={{ animationDelay: '0.05s' }}>
+                        <LessonsPanel traderId={selectedTraderId} language={language} />
                     </div>
                 )}
 

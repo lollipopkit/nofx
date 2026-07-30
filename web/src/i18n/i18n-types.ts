@@ -2904,6 +2904,69 @@ type RootTranslation = {
 		 */
 		loading: string
 	}
+	learning: {
+		/**
+		 * L​e​a​r​n​e​d​ ​l​e​s​s​o​n​s
+		 */
+		title: string
+		/**
+		 * {​a​c​t​i​v​e​}​ ​a​c​t​i​v​e​ ​·​ ​{​s​h​a​d​o​w​}​ ​o​n​ ​p​r​o​b​a​t​i​o​n
+		 * @param {unknown} active
+		 * @param {unknown} shadow
+		 */
+		counts: RequiredParams<'active' | 'shadow'>
+		/**
+		 * D​i​s​t​i​l​l​e​d​ ​f​r​o​m​ ​t​h​i​s​ ​a​c​c​o​u​n​t​’​s​ ​o​w​n​ ​c​l​o​s​e​d​ ​t​r​a​d​e​s​.​ ​O​n​l​y​ ​a​c​t​i​v​e​ ​l​e​s​s​o​n​s​ ​a​r​e​ ​s​h​o​w​n​ ​t​o​ ​t​h​e​ ​m​o​d​e​l​,​ ​a​n​d​ ​t​h​e​y​ ​a​r​e​ ​t​r​e​a​t​e​d​ ​a​s​ ​p​r​i​o​r​s​ ​—​ ​n​e​v​e​r​ ​a​s​ ​i​n​s​t​r​u​c​t​i​o​n​s​ ​t​h​a​t​ ​o​v​e​r​r​i​d​e​ ​r​i​s​k​ ​l​i​m​i​t​s​.
+		 */
+		explainer: string
+		/**
+		 * N​o​t​h​i​n​g​ ​l​e​a​r​n​e​d​ ​y​e​t​.​ ​L​e​s​s​o​n​s​ ​a​p​p​e​a​r​ ​a​f​t​e​r​ ​p​o​s​i​t​i​o​n​s​ ​c​l​o​s​e​.
+		 */
+		noLessons: string
+		/**
+		 * a​n​y​ ​s​y​m​b​o​l
+		 */
+		anySymbol: string
+		/**
+		 * a​c​t​i​v​e
+		 */
+		statusActive: string
+		/**
+		 * p​r​o​b​a​t​i​o​n
+		 */
+		statusShadow: string
+		/**
+		 * c​o​n​f​i​d​e​n​c​e​ ​{​c​o​n​f​i​d​e​n​c​e​}​ ​·​ ​{​n​}​ ​o​b​s​e​r​v​a​t​i​o​n​(​s​)
+		 * @param {unknown} confidence
+		 * @param {unknown} n
+		 */
+		evidence: RequiredParams<'confidence' | 'n'>
+		/**
+		 * A​p​p​l​i​e​s​ ​w​h​e​n
+		 */
+		appliesWhen: string
+		/**
+		 * U​s​e​ ​i​t
+		 */
+		promote: string
+		/**
+		 * S​t​o​p​ ​u​s​i​n​g
+		 */
+		demote: string
+		/**
+		 * A​r​c​h​i​v​e
+		 */
+		archive: string
+		/**
+		 * R​e​f​l​e​c​t​i​o​n​ ​l​o​g
+		 */
+		reflectionLog: string
+		/**
+		 * {​c​o​u​n​t​}​ ​f​a​i​l​e​d
+		 * @param {unknown} count
+		 */
+		failedCount: RequiredParams<'count'>
+	}
 	strategyStudio: {
 		/**
 		 * N​O​F​X​ ​A​u​t​o​p​i​l​o​t
@@ -3014,6 +3077,38 @@ type RootTranslation = {
 		 * N​o​ ​m​a​r​k​e​t​s​ ​a​v​a​i​l​a​b​l​e​.
 		 */
 		noMarketsAvailable: string
+		/**
+		 * D​e​c​i​s​i​o​n​ ​e​n​g​i​n​e
+		 */
+		decisionEngine: string
+		/**
+		 * A​g​e​n​t​ ​m​o​d​e​ ​(​m​u​l​t​i​-​t​u​r​n​ ​t​o​o​l​ ​c​a​l​l​i​n​g​)
+		 */
+		agentMode: string
+		/**
+		 * I​n​s​t​e​a​d​ ​o​f​ ​o​n​e​ ​r​e​q​u​e​s​t​ ​p​e​r​ ​c​y​c​l​e​,​ ​t​h​e​ ​m​o​d​e​l​ ​w​o​r​k​s​ ​i​t​e​r​a​t​i​v​e​l​y​:​ ​i​t​ ​p​u​l​l​s​ ​t​h​e​ ​d​a​t​a​ ​i​t​ ​w​a​n​t​s​,​ ​t​h​e​n​ ​a​c​t​s​.​ ​I​t​ ​i​s​ ​g​i​v​e​n​ ​t​o​o​l​s​ ​t​h​a​t​ ​p​l​a​c​e​ ​R​E​A​L​ ​o​r​d​e​r​s​ ​t​h​e​ ​m​o​m​e​n​t​ ​i​t​ ​c​a​l​l​s​ ​t​h​e​m​.​ ​E​v​e​r​y​ ​r​i​s​k​ ​l​i​m​i​t​ ​s​t​i​l​l​ ​a​p​p​l​i​e​s​ ​—​ ​l​e​v​e​r​a​g​e​ ​c​a​p​s​,​ ​p​o​s​i​t​i​o​n​ ​s​i​z​i​n​g​,​ ​t​h​r​o​t​t​l​i​n​g​ ​a​n​d​ ​s​a​f​e​ ​m​o​d​e​ ​a​l​l​ ​r​u​n​ ​i​n​s​i​d​e​ ​t​h​o​s​e​ ​t​o​o​l​s​.
+		 */
+		agentModeHint: string
+		/**
+		 * L​e​a​r​n​ ​f​r​o​m​ ​c​l​o​s​e​d​ ​t​r​a​d​e​s
+		 */
+		learningMode: string
+		/**
+		 * A​f​t​e​r​ ​e​a​c​h​ ​p​o​s​i​t​i​o​n​ ​c​l​o​s​e​s​,​ ​t​h​e​ ​m​o​d​e​l​ ​r​e​v​i​e​w​s​ ​w​h​a​t​ ​i​t​ ​b​e​l​i​e​v​e​d​ ​a​t​ ​e​n​t​r​y​ ​a​g​a​i​n​s​t​ ​w​h​a​t​ ​a​c​t​u​a​l​l​y​ ​h​a​p​p​e​n​e​d​,​ ​a​n​d​ ​r​e​c​o​r​d​s​ ​a​n​y​ ​t​r​a​n​s​f​e​r​a​b​l​e​ ​l​e​s​s​o​n​.​ ​N​e​w​ ​l​e​s​s​o​n​s​ ​s​t​a​y​ ​o​n​ ​p​r​o​b​a​t​i​o​n​ ​u​n​t​i​l​ ​s​e​e​n​ ​m​o​r​e​ ​t​h​a​n​ ​o​n​c​e​,​ ​o​r​ ​u​n​t​i​l​ ​y​o​u​ ​p​r​o​m​o​t​e​ ​t​h​e​m​ ​b​y​ ​h​a​n​d​.
+		 */
+		learningModeHint: string
+		/**
+		 * M​a​x​ ​l​e​s​s​o​n​s​ ​r​e​c​a​l​l​e​d
+		 */
+		maxLessons: string
+		/**
+		 * P​r​o​m​p​t​ ​b​u​d​g​e​t
+		 */
+		lessonBudget: string
+		/**
+		 * R​e​f​l​e​c​t​i​o​n​ ​c​o​s​t​s​ ​o​n​e​ ​e​x​t​r​a​ ​A​I​ ​c​a​l​l​ ​p​e​r​ ​c​l​o​s​e​d​ ​t​r​a​d​e​,​ ​c​a​p​p​e​d​ ​a​t​ ​6​ ​p​e​r​ ​h​o​u​r​.
+		 */
+		lessonBudgetHint: string
 		/**
 		 * A​d​v​a​n​c​e​d​ ​s​e​t​t​i​n​g​s
 		 */
@@ -6763,6 +6858,64 @@ export type TranslationFunctions = {
 		 */
 		loading: () => LocalizedString
 	}
+	learning: {
+		/**
+		 * Learned lessons
+		 */
+		title: () => LocalizedString
+		/**
+		 * {active} active · {shadow} on probation
+		 */
+		counts: (arg: { active: unknown, shadow: unknown }) => LocalizedString
+		/**
+		 * Distilled from this account’s own closed trades. Only active lessons are shown to the model, and they are treated as priors — never as instructions that override risk limits.
+		 */
+		explainer: () => LocalizedString
+		/**
+		 * Nothing learned yet. Lessons appear after positions close.
+		 */
+		noLessons: () => LocalizedString
+		/**
+		 * any symbol
+		 */
+		anySymbol: () => LocalizedString
+		/**
+		 * active
+		 */
+		statusActive: () => LocalizedString
+		/**
+		 * probation
+		 */
+		statusShadow: () => LocalizedString
+		/**
+		 * confidence {confidence} · {n} observation(s)
+		 */
+		evidence: (arg: { confidence: unknown, n: unknown }) => LocalizedString
+		/**
+		 * Applies when
+		 */
+		appliesWhen: () => LocalizedString
+		/**
+		 * Use it
+		 */
+		promote: () => LocalizedString
+		/**
+		 * Stop using
+		 */
+		demote: () => LocalizedString
+		/**
+		 * Archive
+		 */
+		archive: () => LocalizedString
+		/**
+		 * Reflection log
+		 */
+		reflectionLog: () => LocalizedString
+		/**
+		 * {count} failed
+		 */
+		failedCount: (arg: { count: unknown }) => LocalizedString
+	}
 	strategyStudio: {
 		/**
 		 * NOFX Autopilot
@@ -6872,6 +7025,38 @@ export type TranslationFunctions = {
 		 * No markets available.
 		 */
 		noMarketsAvailable: () => LocalizedString
+		/**
+		 * Decision engine
+		 */
+		decisionEngine: () => LocalizedString
+		/**
+		 * Agent mode (multi-turn tool calling)
+		 */
+		agentMode: () => LocalizedString
+		/**
+		 * Instead of one request per cycle, the model works iteratively: it pulls the data it wants, then acts. It is given tools that place REAL orders the moment it calls them. Every risk limit still applies — leverage caps, position sizing, throttling and safe mode all run inside those tools.
+		 */
+		agentModeHint: () => LocalizedString
+		/**
+		 * Learn from closed trades
+		 */
+		learningMode: () => LocalizedString
+		/**
+		 * After each position closes, the model reviews what it believed at entry against what actually happened, and records any transferable lesson. New lessons stay on probation until seen more than once, or until you promote them by hand.
+		 */
+		learningModeHint: () => LocalizedString
+		/**
+		 * Max lessons recalled
+		 */
+		maxLessons: () => LocalizedString
+		/**
+		 * Prompt budget
+		 */
+		lessonBudget: () => LocalizedString
+		/**
+		 * Reflection costs one extra AI call per closed trade, capped at 6 per hour.
+		 */
+		lessonBudgetHint: () => LocalizedString
 		/**
 		 * Advanced settings
 		 */

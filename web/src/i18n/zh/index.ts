@@ -974,6 +974,23 @@ const zh = {
     },
 
     // Strategy Studio Page
+    learning: {
+      title: '已学到的经验',
+      counts: '{active} 条生效 · {shadow} 条观察中',
+      explainer:
+        '全部来自本账户自己的平仓交易。只有生效的教训才会给模型看,且仅作为先验参考 —— 永远不能凌驾于风控之上。',
+      noLessons: '还没有学到东西。平仓之后才会产生教训。',
+      anySymbol: '通用',
+      statusActive: '生效',
+      statusShadow: '观察中',
+      evidence: '置信度 {confidence} · {n} 次印证',
+      appliesWhen: '适用条件',
+      promote: '启用',
+      demote: '停用',
+      archive: '归档',
+      reflectionLog: '反思记录',
+      failedCount: '{count} 次失败',
+    },
     strategyStudio: {
       title: 'NOFX Autopilot',
       subtitle: '由 Hyperliquid 交易量榜单与原始K线驱动的自动化选币交易。',
@@ -1003,6 +1020,16 @@ const zh = {
       symbolPoolHint: 'Hyperliquid 可交易标的',
       refresh: '刷新',
       noMarketsAvailable: '暂无可用市场。',
+      decisionEngine: '决策引擎',
+      agentMode: 'Agent 模式(多轮工具调用)',
+      agentModeHint:
+        '不再是一轮一次问答,而是模型自己迭代:先取它想要的数据,再动手。它拿到的工具会在调用瞬间下真实订单。所有风控依然生效 —— 杠杆上限、仓位大小、下单节流与安全模式都在这些工具内部执行。',
+      learningMode: '从已平仓交易中学习',
+      learningModeHint:
+        '每笔平仓后,模型会拿当初开仓时的判断与实际结果对照,把可迁移的教训记下来。新教训默认处于观察期,要被再次印证或你手动提升后才会真正参与决策。',
+      maxLessons: '最多召回教训数',
+      lessonBudget: '提示词预算',
+      lessonBudgetHint: '每笔平仓多一次 AI 调用,每小时最多 6 次。',
       advancedSettings: '高级设置',
       tradingStyle: '交易风格',
       rawCandles: '原始K线',

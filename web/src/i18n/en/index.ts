@@ -1036,6 +1036,23 @@ const en = {
     },
 
     // Strategy Studio Page
+    learning: {
+      title: 'Learned lessons',
+      counts: '{active} active · {shadow} on probation',
+      explainer:
+        'Distilled from this account\u2019s own closed trades. Only active lessons are shown to the model, and they are treated as priors — never as instructions that override risk limits.',
+      noLessons: 'Nothing learned yet. Lessons appear after positions close.',
+      anySymbol: 'any symbol',
+      statusActive: 'active',
+      statusShadow: 'probation',
+      evidence: 'confidence {confidence} · {n} observation(s)',
+      appliesWhen: 'Applies when',
+      promote: 'Use it',
+      demote: 'Stop using',
+      archive: 'Archive',
+      reflectionLog: 'Reflection log',
+      failedCount: '{count} failed',
+    },
     strategyStudio: {
       title: 'NOFX Autopilot',
       subtitle:
@@ -1067,6 +1084,17 @@ const en = {
       symbolPoolHint: 'Hyperliquid tradable symbols',
       refresh: 'Refresh',
       noMarketsAvailable: 'No markets available.',
+      decisionEngine: 'Decision engine',
+      agentMode: 'Agent mode (multi-turn tool calling)',
+      agentModeHint:
+        'Instead of one request per cycle, the model works iteratively: it pulls the data it wants, then acts. It is given tools that place REAL orders the moment it calls them. Every risk limit still applies — leverage caps, position sizing, throttling and safe mode all run inside those tools.',
+      learningMode: 'Learn from closed trades',
+      learningModeHint:
+        'After each position closes, the model reviews what it believed at entry against what actually happened, and records any transferable lesson. New lessons stay on probation until seen more than once, or until you promote them by hand.',
+      maxLessons: 'Max lessons recalled',
+      lessonBudget: 'Prompt budget',
+      lessonBudgetHint:
+        'Reflection costs one extra AI call per closed trade, capped at 6 per hour.',
       advancedSettings: 'Advanced settings',
       tradingStyle: 'Trading style',
       rawCandles: 'Raw candles',
