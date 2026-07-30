@@ -443,6 +443,18 @@ Body: {"status":"active|shadow|archived"}. Setting active puts a lesson into the
 				`Query: ?trader_id=<EXACT trader_id from GET /api/my-traders>&limit=<int, optional>`,
 				s.handleListReflections)
 
+			s.routeWithSchema(protected, "GET", "/proposals", "AI-suggested strategy parameter changes awaiting review",
+				`Query: ?status=pending&trader_id=<optional>&limit=<int, optional>
+Proposals are suggestions only — nothing changes until approved.`,
+				s.handleListProposals)
+			s.routeWithSchema(protected, "POST", "/proposals/:id/approve", "Approve and apply a proposed parameter change",
+				`:id = proposal id from GET /api/proposals. Optional ?note=<text>.
+Returns 409 if the strategy changed since the proposal was made, since the diff would no longer describe reality.`,
+				s.handleApproveProposal)
+			s.routeWithSchema(protected, "POST", "/proposals/:id/reject", "Reject a proposed parameter change",
+				`:id = proposal id from GET /api/proposals. Body: {"note":"<optional reason>"}`,
+				s.handleRejectProposal)
+
 		}
 	}
 }

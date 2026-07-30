@@ -151,7 +151,7 @@ func TestParseBatchReviewDropsHallucinatedIDs(t *testing.T) {
 		"retire":[{"id":7777,"reason":"refuted"}],
 		"new_lessons":[]}`)
 
-	result, err := ParseBatchReviewResponse(raw, []int64{1, 2, 3}, nil)
+	result, err := ParseBatchReviewResponse(raw, []int64{1, 2, 3}, nil, nil)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -170,7 +170,7 @@ func TestParseBatchReviewKeepsValidMerge(t *testing.T) {
 	raw := wrapReview(`{"merges":[{"keep_id":1,"absorb_ids":[2,3,999],"statement":"merged"}],
 		"promote_ids":[],"retire":[],"new_lessons":[]}`)
 
-	result, err := ParseBatchReviewResponse(raw, []int64{1, 2, 3}, nil)
+	result, err := ParseBatchReviewResponse(raw, []int64{1, 2, 3}, nil, nil)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -186,7 +186,7 @@ func TestParseBatchReviewKeepsValidMerge(t *testing.T) {
 func TestParseBatchReviewRejectsSelfMerge(t *testing.T) {
 	raw := wrapReview(`{"merges":[{"keep_id":1,"absorb_ids":[1]}],"promote_ids":[],"retire":[],"new_lessons":[]}`)
 
-	result, err := ParseBatchReviewResponse(raw, []int64{1}, nil)
+	result, err := ParseBatchReviewResponse(raw, []int64{1}, nil, nil)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -201,7 +201,7 @@ func TestParseBatchReviewValidatesNewLessons(t *testing.T) {
 	raw := wrapReview(`{"merges":[],"promote_ids":[],"retire":[],
 		"new_lessons":[{"lesson_type":"nonsense","statement":"whatever"}]}`)
 
-	if _, err := ParseBatchReviewResponse(raw, nil, nil); err == nil {
+	if _, err := ParseBatchReviewResponse(raw, nil, nil, nil); err == nil {
 		t.Fatal("invalid lesson_type from the batch pass must be rejected")
 	}
 }
@@ -215,7 +215,7 @@ func TestParseBatchReviewCapsNewLessons(t *testing.T) {
 		 {"lesson_type":"timing","statement":"four"},
 		 {"lesson_type":"meta","statement":"five"}]}`)
 
-	result, err := ParseBatchReviewResponse(raw, nil, nil)
+	result, err := ParseBatchReviewResponse(raw, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -225,7 +225,73 @@ func TestParseBatchReviewCapsNewLessons(t *testing.T) {
 }
 
 func TestParseBatchReviewRequiresReviewTag(t *testing.T) {
-	if _, err := ParseBatchReviewResponse(`{"merges":[]}`, nil, nil); err == nil {
+	if _, err := ParseBatchReviewResponse(`{"merges":[]}`, nil, nil, nil); err == nil {
 		t.Fatal("a response without the <review> tag must be rejected")
+	}
+}
+
+// Proposals are the only way the model can influence configuration, so a
+// parameter outside the whitelist must be dropped at the parser rather than
+// left for a human to notice.
+func TestParseBatchReviewDropsNonWhitelistedProposals(t *testing.T) {
+	raw := wrapReview(`{"merges":[],"promote_ids":[],"retire":[],"new_lessons":[],
+		"proposals":[
+		 {"param":"custom_prompt","current":0,"proposed":1,"rationale":"x"},
+		 {"param":"risk_control.min_confidence","current":78,"proposed":82,"rationale":"y"}]}`)
+
+	result, err := ParseBatchReviewResponse(raw, nil, nil, []string{"risk_control.min_confidence"})
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(result.Proposals) != 1 {
+		t.Fatalf("got %d proposals, want only the whitelisted one", len(result.Proposals))
+	}
+	if result.Proposals[0].Param != "risk_control.min_confidence" {
+		t.Fatalf("wrong proposal survived: %+v", result.Proposals[0])
+	}
+}
+
+// With proposals disabled the model must not be able to queue any.
+func TestParseBatchReviewDropsAllProposalsWhenDisabled(t *testing.T) {
+	raw := wrapReview(`{"merges":[],"promote_ids":[],"retire":[],"new_lessons":[],
+		"proposals":[{"param":"risk_control.min_confidence","current":78,"proposed":82}]}`)
+
+	result, err := ParseBatchReviewResponse(raw, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(result.Proposals) != 0 {
+		t.Fatalf("proposals must be dropped when none are allowed, got %d", len(result.Proposals))
+	}
+}
+
+func TestParseBatchReviewCapsProposals(t *testing.T) {
+	raw := wrapReview(`{"merges":[],"promote_ids":[],"retire":[],"new_lessons":[],
+		"proposals":[
+		 {"param":"a","current":1,"proposed":2},
+		 {"param":"b","current":1,"proposed":2},
+		 {"param":"c","current":1,"proposed":2},
+		 {"param":"d","current":1,"proposed":2}]}`)
+
+	result, err := ParseBatchReviewResponse(raw, nil, nil, []string{"a", "b", "c", "d"})
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(result.Proposals) > maxReviewProposals {
+		t.Fatalf("got %d proposals, cap is %d", len(result.Proposals), maxReviewProposals)
+	}
+}
+
+// A no-op proposal is noise in the review queue.
+func TestParseBatchReviewDropsNoOpProposals(t *testing.T) {
+	raw := wrapReview(`{"merges":[],"promote_ids":[],"retire":[],"new_lessons":[],
+		"proposals":[{"param":"a","current":5,"proposed":5}]}`)
+
+	result, err := ParseBatchReviewResponse(raw, nil, nil, []string{"a"})
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(result.Proposals) != 0 {
+		t.Fatalf("a proposal that changes nothing must be dropped, got %d", len(result.Proposals))
 	}
 }

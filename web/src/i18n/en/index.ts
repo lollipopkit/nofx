@@ -1036,6 +1036,22 @@ const en = {
     },
 
     // Strategy Studio Page
+    proposals: {
+      title: 'Suggested strategy changes',
+      explainer:
+        'The trader suggested these after reviewing its own record. Nothing changes until you approve. Approving cannot weaken the limits enforced at execution time.',
+      approve: 'Approve',
+      reject: 'Reject',
+      approved: 'Applied. Running traders pick it up on their next cycle.',
+      approveFailed: 'Could not apply this change',
+      rejectFailed: 'Could not reject this proposal',
+      increasesRisk: 'increases risk',
+      expected: 'Expected effect',
+      clamped: 'The model asked for {original} — pulled back to the allowed range.',
+      confirmRiskTitle: 'This loosens a risk limit',
+      confirmRiskBody:
+        'You are about to change {param} from {from} to {to}, which allows larger or more frequent exposure. Continue?',
+    },
     learning: {
       title: 'Learned lessons',
       counts: '{active} active · {shadow} on probation',
@@ -1091,6 +1107,9 @@ const en = {
       learningMode: 'Learn from closed trades',
       learningModeHint:
         'After each position closes, the model reviews what it believed at entry against what actually happened, and records any transferable lesson. New lessons stay on probation until seen more than once, or until you promote them by hand.',
+      allowProposals: 'Let it propose strategy changes',
+      allowProposalsHint:
+        'The periodic review may suggest changes to the risk parameters above. Suggestions land in a review queue on the trader page — nothing changes until you approve, and approval cannot weaken the limits enforced at execution time.',
       maxLessons: 'Max lessons recalled',
       lessonBudget: 'Prompt budget',
       lessonBudgetHint:

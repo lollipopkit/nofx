@@ -166,7 +166,12 @@ func (at *AutoTrader) runBatchReview() {
 		knownIDs = append(knownIDs, lesson.ID)
 	}
 
-	result, err := kernel.ParseBatchReviewResponse(raw, knownIDs, at.knownSymbols())
+	var proposableNames []string
+	if at.proposalsEnabled() {
+		proposableNames = store.ProposableParamNames()
+	}
+
+	result, err := kernel.ParseBatchReviewResponse(raw, knownIDs, at.knownSymbols(), proposableNames)
 	if err != nil {
 		at.logWarnf("⚠️ Could not parse batch review: %v", err)
 		at.applyEviction()
@@ -239,7 +244,90 @@ func (at *AutoTrader) buildBatchReviewInput(existing []store.TraderLesson) (kern
 		input.SimilarGroups = append(input.SimilarGroups, ids)
 	}
 
+	if at.proposalsEnabled() {
+		cfg := at.config.StrategyConfig
+		for _, name := range store.ProposableParamNames() {
+			spec := store.ProposableParams[name]
+			input.ProposableParams = append(input.ProposableParams, kernel.ProposableParamInfo{
+				Name:        name,
+				Current:     spec.Get(cfg),
+				Min:         spec.Min,
+				Max:         spec.Max,
+				Description: spec.Description,
+			})
+		}
+	}
+
 	return input, true
+}
+
+// proposalsEnabled reports whether the model may suggest configuration changes.
+func (at *AutoTrader) proposalsEnabled() bool {
+	if at.store == nil || at.config.StrategyConfig == nil {
+		return false
+	}
+	if !at.config.StrategyConfig.Learning.AllowProposals {
+		return false
+	}
+	if strings.TrimSpace(at.config.StrategyID) == "" {
+		return false
+	}
+	return at.store.StrategyProposal().Available()
+}
+
+// recordProposals queues suggested configuration changes for human review.
+//
+// Nothing is applied here. The proposal is a request, and the whole point of
+// the design is that a person decides.
+func (at *AutoTrader) recordProposals(proposals []kernel.ReviewProposal) {
+	if len(proposals) == 0 || !at.proposalsEnabled() {
+		return
+	}
+
+	cfg := at.config.StrategyConfig
+	for _, item := range proposals {
+		spec, ok := store.ProposableParams[item.Param]
+		if !ok {
+			continue
+		}
+
+		lessonIDs, _ := json.Marshal(item.EvidenceLessonIDs)
+		positionIDs, _ := json.Marshal(item.EvidencePositionIDs)
+		current := spec.Get(cfg)
+
+		proposal := &store.StrategyProposal{
+			UserID:              at.userID,
+			TraderID:            at.id,
+			StrategyID:          at.config.StrategyID,
+			Source:              store.ProposalSourceBatch,
+			Param:               item.Param,
+			CurrentValue:        formatProposalValue(current, spec.Kind),
+			ProposedValue:       formatProposalValue(item.Proposed, spec.Kind),
+			Rationale:           item.Rationale,
+			ExpectedEffect:      item.ExpectedEffect,
+			RiskDirection:       spec.RiskDirection(current, item.Proposed),
+			Confidence:          item.Confidence,
+			EvidenceLessonIDs:   string(lessonIDs),
+			EvidencePositionIDs: string(positionIDs),
+		}
+
+		saved, err := at.store.StrategyProposal().Create(proposal)
+		if err != nil {
+			at.logWarnf("⚠️ Failed to record proposal for %s: %v", item.Param, err)
+			continue
+		}
+		if saved != nil {
+			at.logInfof("📋 Proposed %s: %s → %s (awaiting review)",
+				item.Param, saved.CurrentValue, saved.ProposedValue)
+		}
+	}
+}
+
+func formatProposalValue(value float64, kind string) string {
+	if kind == "int" {
+		return strconv.FormatInt(int64(value), 10)
+	}
+	return strconv.FormatFloat(value, 'f', -1, 64)
 }
 
 // applyBatchReview persists what the consolidation pass decided.
@@ -286,8 +374,10 @@ func (at *AutoTrader) applyBatchReview(result *kernel.BatchReviewResult) {
 		}
 	}
 
-	at.logInfof("🧠 Batch review: %d merge(s), %d promotion(s), %d refutation(s), %d new",
-		len(result.Merges), len(result.PromoteIDs), len(result.Retire), len(result.NewLessons))
+	at.recordProposals(result.Proposals)
+
+	at.logInfof("🧠 Batch review: %d merge(s), %d promotion(s), %d refutation(s), %d new, %d proposal(s)",
+		len(result.Merges), len(result.PromoteIDs), len(result.Retire), len(result.NewLessons), len(result.Proposals))
 }
 
 // applyEviction refreshes scores and retires lessons that no longer earn their

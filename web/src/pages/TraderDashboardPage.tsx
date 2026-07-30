@@ -13,6 +13,7 @@ import { DeepVoidBackground } from '../components/common/DeepVoidBackground'
 import { NofxSelect } from '../components/ui/select'
 import { GridRiskPanel } from '../components/strategy/GridRiskPanel'
 import { LessonsPanel } from '../components/strategy/LessonsPanel'
+import { ProposalsPanel } from '../components/strategy/ProposalsPanel'
 import type {
     SystemStatus,
     AccountInfo,
@@ -558,7 +559,10 @@ export function TraderDashboardPage({
                 {/* Lessons the trader distilled from its own closed trades.
                     Renders nothing until there is something to show. */}
                 {selectedTraderId && (
-                    <div className="mb-6 animate-slide-in" style={{ animationDelay: '0.05s' }}>
+                    <div className="mb-6 space-y-4 animate-slide-in" style={{ animationDelay: '0.05s' }}>
+                        {/* Pending proposals sit above the lessons that motivated
+                            them — they are the only thing here needing action. */}
+                        <ProposalsPanel traderId={selectedTraderId} language={language} />
                         <LessonsPanel traderId={selectedTraderId} language={language} />
                     </div>
                 )}

@@ -77,6 +77,9 @@ export interface LearningConfig {
   // token cost of learning.
   max_lessons?: number;
   max_chars?: number;
+  // Let the periodic review suggest changes to this strategy's risk parameters.
+  // Suggestions only — nothing changes without human approval.
+  allow_proposals?: boolean;
 }
 
 // A conclusion the trader distilled from its own closed trades.
@@ -255,4 +258,27 @@ export interface RiskControlConfig {
   min_position_size: number;       // Min position size in USDT (CODE ENFORCED)
   min_risk_reward_ratio: number;   // Min take_profit / stop_loss ratio (AI guided)
   min_confidence: number;          // Min AI confidence to open position (AI guided)
+}
+
+// An AI-suggested change to one strategy parameter, awaiting human review.
+// Nothing changes until it is approved.
+export interface StrategyProposal {
+  id: number;
+  trader_id: string;
+  strategy_id: string;
+  param: string;
+  current_value: string;
+  proposed_value: string;
+  // Non-empty when the model asked for a value beyond the allowed range and it
+  // was pulled back to the boundary.
+  clamped_from: string;
+  rationale: string;
+  expected_effect: string;
+  // 'up' means the change loosens a risk limit — the UI asks for extra
+  // confirmation in that direction.
+  risk_direction: 'up' | 'down' | 'neutral' | string;
+  confidence: number;
+  status: string;
+  created_at: number;
+  expires_at: number;
 }

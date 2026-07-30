@@ -1216,6 +1216,32 @@ export function StrategyStudioPage() {
                     </span>
                   </div>
                 ) : null}
+
+                {aiConfig?.learning?.enabled ? (
+                  <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-3">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(aiConfig?.learning?.allow_proposals)}
+                      onChange={(event) =>
+                        patchAI({
+                          learning: {
+                            ...(aiConfig?.learning || { enabled: true }),
+                            allow_proposals: event.target.checked,
+                          },
+                        })
+                      }
+                      className="mt-0.5 h-4 w-4 accent-nofx-gold"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm text-nofx-text">
+                        {t('strategyStudio.allowProposals', language)}
+                      </span>
+                      <span className="mt-1 block text-xs text-nofx-text-muted">
+                        {t('strategyStudio.allowProposalsHint', language)}
+                      </span>
+                    </span>
+                  </label>
+                ) : null}
               </section>
 
               <details className="rounded-lg border border-[rgba(26,24,19,0.14)] bg-nofx-bg-deeper p-4">

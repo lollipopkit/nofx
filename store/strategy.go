@@ -640,6 +640,9 @@ type LearningConfig struct {
 	// MaxLessons and MaxChars bound how much recalled memory reaches the prompt.
 	MaxLessons int `json:"max_lessons,omitempty"`
 	MaxChars   int `json:"max_chars,omitempty"`
+	// AllowProposals lets the periodic review suggest changes to this strategy's
+	// risk parameters. Suggestions only: nothing changes without human approval.
+	AllowProposals bool `json:"allow_proposals,omitempty"`
 }
 
 // PublishStrategyConfig contains settings shared by all strategy types.

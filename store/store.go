@@ -33,6 +33,7 @@ type Store struct {
 	decisionIntent *DecisionIntentStore
 	decisionLink   *DecisionLinkStore
 	lesson         *LessonStore
+	proposal       *StrategyProposalStore
 
 	mu sync.RWMutex
 }
@@ -157,6 +158,9 @@ func (s *Store) initTables() error {
 	}
 	if err := s.Lesson().initTables(); err != nil {
 		return fmt.Errorf("failed to initialize lesson tables: %w", err)
+	}
+	if err := s.StrategyProposal().initTables(); err != nil {
+		return fmt.Errorf("failed to initialize strategy proposal tables: %w", err)
 	}
 	if err := s.Strategy().initTables(); err != nil {
 		return fmt.Errorf("failed to initialize strategy tables: %w", err)
@@ -337,6 +341,16 @@ func (s *Store) Lesson() *LessonStore {
 		s.lesson = NewLessonStore(s.gdb)
 	}
 	return s.lesson
+}
+
+// StrategyProposal gets AI-proposed strategy change storage
+func (s *Store) StrategyProposal() *StrategyProposalStore {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.proposal == nil {
+		s.proposal = NewStrategyProposalStore(s.gdb)
+	}
+	return s.proposal
 }
 
 // TelegramConfig gets Telegram bot configuration storage

@@ -933,6 +933,22 @@ const id = {
     },
 
     // Strategy Studio Page
+    proposals: {
+      title: 'Saran perubahan strategi',
+      explainer:
+        'Trader mengusulkan ini setelah meninjau catatannya sendiri. Tidak ada yang berubah sampai Anda menyetujui, dan persetujuan tidak dapat melemahkan batas yang ditegakkan saat eksekusi.',
+      approve: 'Setujui',
+      reject: 'Tolak',
+      approved: 'Diterapkan. Trader yang berjalan akan memakainya pada siklus berikutnya.',
+      approveFailed: 'Tidak dapat menerapkan perubahan ini',
+      rejectFailed: 'Tidak dapat menolak usulan ini',
+      increasesRisk: 'menaikkan risiko',
+      expected: 'Efek yang diharapkan',
+      clamped: 'Model meminta {original} — ditarik kembali ke rentang yang diizinkan.',
+      confirmRiskTitle: 'Ini melonggarkan batas risiko',
+      confirmRiskBody:
+        'Anda akan mengubah {param} dari {from} menjadi {to}, yang memungkinkan eksposur lebih besar atau lebih sering. Lanjutkan?',
+    },
     learning: {
       title: 'Pelajaran yang dipelajari',
       counts: '{active} aktif · {shadow} masa percobaan',
@@ -988,6 +1004,9 @@ const id = {
       learningMode: 'Belajar dari transaksi yang ditutup',
       learningModeHint:
         'Setelah setiap posisi ditutup, model meninjau apa yang diyakininya saat masuk dibandingkan hasil sebenarnya, dan mencatat pelajaran yang dapat dipindahkan. Pelajaran baru berstatus percobaan sampai terlihat lebih dari sekali, atau sampai Anda mempromosikannya secara manual.',
+      allowProposals: 'Izinkan mengusulkan perubahan strategi',
+      allowProposalsHint:
+        'Tinjauan berkala boleh menyarankan perubahan pada parameter risiko di atas. Saran masuk ke antrean tinjauan di halaman trader — tidak ada yang berubah sampai Anda menyetujui, dan persetujuan tidak dapat melemahkan batas yang ditegakkan saat eksekusi.',
       maxLessons: 'Maks pelajaran dipanggil',
       lessonBudget: 'Anggaran prompt',
       lessonBudgetHint:

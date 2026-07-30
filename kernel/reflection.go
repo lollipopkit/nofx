@@ -267,7 +267,12 @@ func validateReflectionLessons(lessons []ReflectionLesson, knownSymbols []string
 // deliberately distinct from the trading tags.
 var reReviewTag = regexp.MustCompile(`(?s)<review>(.*?)</review>`)
 
-const maxReviewNewLessons = 3
+const (
+	maxReviewNewLessons = 3
+	// maxReviewProposals bounds how much config change a single pass can queue
+	// up for review. A reviewer facing a dozen proposals rubber-stamps them.
+	maxReviewProposals = 2
+)
 
 // ReviewMerge folds several lessons into one.
 type ReviewMerge struct {
@@ -284,12 +289,25 @@ type ReviewRetire struct {
 	RefutingPositionIDs []int64 `json:"refuting_position_ids"`
 }
 
+// ReviewProposal is a suggested change to one strategy parameter.
+type ReviewProposal struct {
+	Param               string  `json:"param"`
+	Current             float64 `json:"current"`
+	Proposed            float64 `json:"proposed"`
+	Rationale           string  `json:"rationale"`
+	ExpectedEffect      string  `json:"expected_effect"`
+	Confidence          float64 `json:"confidence"`
+	EvidenceLessonIDs   []int64 `json:"evidence_lesson_ids"`
+	EvidencePositionIDs []int64 `json:"evidence_position_ids"`
+}
+
 // BatchReviewResult is the parsed consolidation response.
 type BatchReviewResult struct {
 	Merges     []ReviewMerge      `json:"merges"`
 	NewLessons []ReflectionLesson `json:"new_lessons"`
 	PromoteIDs []int64            `json:"promote_ids"`
 	Retire     []ReviewRetire     `json:"retire"`
+	Proposals  []ReviewProposal   `json:"proposals"`
 }
 
 // LessonSummary is one existing lesson as shown to the consolidation pass.
@@ -337,6 +355,19 @@ type BatchReviewInput struct {
 	SimilarGroups [][]int64
 
 	KnownSymbols []string
+
+	// ProposableParams describes the only strategy parameters the model may
+	// suggest changing. Empty disables proposals entirely.
+	ProposableParams []ProposableParamInfo
+}
+
+// ProposableParamInfo is one tunable parameter as described to the model.
+type ProposableParamInfo struct {
+	Name        string
+	Current     float64
+	Min         float64
+	Max         float64
+	Description string
 }
 
 // BuildBatchReviewPrompt builds the periodic consolidation prompts.
@@ -350,12 +381,20 @@ func BuildBatchReviewPrompt(in BatchReviewInput) (systemPrompt, userPrompt strin
 	sb.WriteString("4. Add a lesson ONLY for a pattern visible across many trades that no single trade could reveal — for example one direction or one instrument performing far worse than the rest.\n\n")
 	sb.WriteString(fmt.Sprintf("Add at most %d new lessons, and prefer adding none. ", maxReviewNewLessons))
 	sb.WriteString("Every id you reference must come from the lists below; ids that do not appear there are discarded.\n\n")
+
+	if len(in.ProposableParams) > 0 {
+		sb.WriteString(fmt.Sprintf("You may additionally propose up to %d changes to the strategy's risk parameters. ", maxReviewProposals))
+		sb.WriteString("A proposal is a SUGGESTION: a human reviews and approves it before anything changes, and nothing you propose can weaken the enforced limits at execution time. ")
+		sb.WriteString("Only propose a change the record below actually supports, and prefer proposing none.\n\n")
+	}
+
 	sb.WriteString("Respond with exactly one <review> block containing JSON and nothing else:\n\n")
 	sb.WriteString("<review>\n")
 	sb.WriteString(`{"merges":[{"keep_id":12,"absorb_ids":[19],"statement":"merged wording","applies_when":"condition"}],`)
 	sb.WriteString(`"new_lessons":[{"lesson_type":"entry|exit|sizing|timing|risk|instrument|meta","symbol":"","side":"","regime":"","title":"","statement":"","applies_when":"","rationale":""}],`)
 	sb.WriteString(`"promote_ids":[7],`)
-	sb.WriteString(`"retire":[{"id":9,"reason":"refuted","refuting_position_ids":[110]}]}`)
+	sb.WriteString(`"retire":[{"id":9,"reason":"refuted","refuting_position_ids":[110]}],`)
+	sb.WriteString(`"proposals":[{"param":"risk_control.min_confidence","current":78,"proposed":82,"rationale":"why","expected_effect":"what should improve","confidence":0.7,"evidence_lesson_ids":[12],"evidence_position_ids":[101]}]}`)
 	sb.WriteString("\n</review>\n")
 	systemPrompt = sb.String()
 
@@ -416,6 +455,15 @@ func BuildBatchReviewPrompt(in BatchReviewInput) (systemPrompt, userPrompt strin
 		ub.WriteString("\n")
 	}
 
+	if len(in.ProposableParams) > 0 {
+		ub.WriteString("## Tunable risk parameters (the ONLY ones you may propose changing)\n")
+		for _, param := range in.ProposableParams {
+			ub.WriteString(fmt.Sprintf("%s = %v (allowed %v..%v) — %s\n",
+				param.Name, param.Current, param.Min, param.Max, param.Description))
+		}
+		ub.WriteString("\n")
+	}
+
 	ub.WriteString("Perform the upkeep. If nothing needs changing, return empty lists.\n")
 	userPrompt = ub.String()
 
@@ -427,7 +475,7 @@ func BuildBatchReviewPrompt(in BatchReviewInput) (systemPrompt, userPrompt strin
 // Every referenced lesson id is checked against the set that was actually shown
 // to the model. Models invent plausible-looking ids, and acting on one would
 // silently mutate an unrelated lesson.
-func ParseBatchReviewResponse(raw string, knownLessonIDs []int64, knownSymbols []string) (*BatchReviewResult, error) {
+func ParseBatchReviewResponse(raw string, knownLessonIDs []int64, knownSymbols []string, proposableParams []string) (*BatchReviewResult, error) {
 	match := reReviewTag.FindStringSubmatch(raw)
 	if len(match) < 2 {
 		return nil, fmt.Errorf("no <review> block in response")
@@ -497,7 +545,43 @@ func ParseBatchReviewResponse(raw string, knownLessonIDs []int64, knownSymbols [
 	}
 	result.NewLessons = cleaned
 
+	// Proposals are the only path by which the model can influence configuration,
+	// so anything outside the explicit whitelist is dropped rather than passed on
+	// for a human to notice.
+	allowedParams := make(map[string]bool, len(proposableParams))
+	for _, name := range proposableParams {
+		allowedParams[name] = true
+	}
+	proposals := make([]ReviewProposal, 0, len(result.Proposals))
+	for _, proposal := range result.Proposals {
+		if !allowedParams[strings.TrimSpace(proposal.Param)] {
+			continue
+		}
+		if proposal.Proposed == proposal.Current {
+			continue
+		}
+		proposal.Rationale = truncateForPrompt(proposal.Rationale, 300)
+		proposal.ExpectedEffect = truncateForPrompt(proposal.ExpectedEffect, 200)
+		proposal.EvidenceLessonIDs = filterKnownIDs(proposal.EvidenceLessonIDs, allowed)
+		proposals = append(proposals, proposal)
+		if len(proposals) >= maxReviewProposals {
+			break
+		}
+	}
+	result.Proposals = proposals
+
 	return &result, nil
+}
+
+// filterKnownIDs drops references the model invented.
+func filterKnownIDs(ids []int64, allowed map[int64]bool) []int64 {
+	out := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if allowed[id] {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // validLessonType mirrors store.IsValidLessonType without importing store,

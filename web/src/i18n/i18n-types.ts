@@ -2904,6 +2904,60 @@ type RootTranslation = {
 		 */
 		loading: string
 	}
+	proposals: {
+		/**
+		 * S​u​g​g​e​s​t​e​d​ ​s​t​r​a​t​e​g​y​ ​c​h​a​n​g​e​s
+		 */
+		title: string
+		/**
+		 * T​h​e​ ​t​r​a​d​e​r​ ​s​u​g​g​e​s​t​e​d​ ​t​h​e​s​e​ ​a​f​t​e​r​ ​r​e​v​i​e​w​i​n​g​ ​i​t​s​ ​o​w​n​ ​r​e​c​o​r​d​.​ ​N​o​t​h​i​n​g​ ​c​h​a​n​g​e​s​ ​u​n​t​i​l​ ​y​o​u​ ​a​p​p​r​o​v​e​.​ ​A​p​p​r​o​v​i​n​g​ ​c​a​n​n​o​t​ ​w​e​a​k​e​n​ ​t​h​e​ ​l​i​m​i​t​s​ ​e​n​f​o​r​c​e​d​ ​a​t​ ​e​x​e​c​u​t​i​o​n​ ​t​i​m​e​.
+		 */
+		explainer: string
+		/**
+		 * A​p​p​r​o​v​e
+		 */
+		approve: string
+		/**
+		 * R​e​j​e​c​t
+		 */
+		reject: string
+		/**
+		 * A​p​p​l​i​e​d​.​ ​R​u​n​n​i​n​g​ ​t​r​a​d​e​r​s​ ​p​i​c​k​ ​i​t​ ​u​p​ ​o​n​ ​t​h​e​i​r​ ​n​e​x​t​ ​c​y​c​l​e​.
+		 */
+		approved: string
+		/**
+		 * C​o​u​l​d​ ​n​o​t​ ​a​p​p​l​y​ ​t​h​i​s​ ​c​h​a​n​g​e
+		 */
+		approveFailed: string
+		/**
+		 * C​o​u​l​d​ ​n​o​t​ ​r​e​j​e​c​t​ ​t​h​i​s​ ​p​r​o​p​o​s​a​l
+		 */
+		rejectFailed: string
+		/**
+		 * i​n​c​r​e​a​s​e​s​ ​r​i​s​k
+		 */
+		increasesRisk: string
+		/**
+		 * E​x​p​e​c​t​e​d​ ​e​f​f​e​c​t
+		 */
+		expected: string
+		/**
+		 * T​h​e​ ​m​o​d​e​l​ ​a​s​k​e​d​ ​f​o​r​ ​{​o​r​i​g​i​n​a​l​}​ ​—​ ​p​u​l​l​e​d​ ​b​a​c​k​ ​t​o​ ​t​h​e​ ​a​l​l​o​w​e​d​ ​r​a​n​g​e​.
+		 * @param {unknown} original
+		 */
+		clamped: RequiredParams<'original'>
+		/**
+		 * T​h​i​s​ ​l​o​o​s​e​n​s​ ​a​ ​r​i​s​k​ ​l​i​m​i​t
+		 */
+		confirmRiskTitle: string
+		/**
+		 * Y​o​u​ ​a​r​e​ ​a​b​o​u​t​ ​t​o​ ​c​h​a​n​g​e​ ​{​p​a​r​a​m​}​ ​f​r​o​m​ ​{​f​r​o​m​}​ ​t​o​ ​{​t​o​}​,​ ​w​h​i​c​h​ ​a​l​l​o​w​s​ ​l​a​r​g​e​r​ ​o​r​ ​m​o​r​e​ ​f​r​e​q​u​e​n​t​ ​e​x​p​o​s​u​r​e​.​ ​C​o​n​t​i​n​u​e​?
+		 * @param {unknown} from
+		 * @param {unknown} param
+		 * @param {unknown} to
+		 */
+		confirmRiskBody: RequiredParams<'from' | 'param' | 'to'>
+	}
 	learning: {
 		/**
 		 * L​e​a​r​n​e​d​ ​l​e​s​s​o​n​s
@@ -3097,6 +3151,14 @@ type RootTranslation = {
 		 * A​f​t​e​r​ ​e​a​c​h​ ​p​o​s​i​t​i​o​n​ ​c​l​o​s​e​s​,​ ​t​h​e​ ​m​o​d​e​l​ ​r​e​v​i​e​w​s​ ​w​h​a​t​ ​i​t​ ​b​e​l​i​e​v​e​d​ ​a​t​ ​e​n​t​r​y​ ​a​g​a​i​n​s​t​ ​w​h​a​t​ ​a​c​t​u​a​l​l​y​ ​h​a​p​p​e​n​e​d​,​ ​a​n​d​ ​r​e​c​o​r​d​s​ ​a​n​y​ ​t​r​a​n​s​f​e​r​a​b​l​e​ ​l​e​s​s​o​n​.​ ​N​e​w​ ​l​e​s​s​o​n​s​ ​s​t​a​y​ ​o​n​ ​p​r​o​b​a​t​i​o​n​ ​u​n​t​i​l​ ​s​e​e​n​ ​m​o​r​e​ ​t​h​a​n​ ​o​n​c​e​,​ ​o​r​ ​u​n​t​i​l​ ​y​o​u​ ​p​r​o​m​o​t​e​ ​t​h​e​m​ ​b​y​ ​h​a​n​d​.
 		 */
 		learningModeHint: string
+		/**
+		 * L​e​t​ ​i​t​ ​p​r​o​p​o​s​e​ ​s​t​r​a​t​e​g​y​ ​c​h​a​n​g​e​s
+		 */
+		allowProposals: string
+		/**
+		 * T​h​e​ ​p​e​r​i​o​d​i​c​ ​r​e​v​i​e​w​ ​m​a​y​ ​s​u​g​g​e​s​t​ ​c​h​a​n​g​e​s​ ​t​o​ ​t​h​e​ ​r​i​s​k​ ​p​a​r​a​m​e​t​e​r​s​ ​a​b​o​v​e​.​ ​S​u​g​g​e​s​t​i​o​n​s​ ​l​a​n​d​ ​i​n​ ​a​ ​r​e​v​i​e​w​ ​q​u​e​u​e​ ​o​n​ ​t​h​e​ ​t​r​a​d​e​r​ ​p​a​g​e​ ​—​ ​n​o​t​h​i​n​g​ ​c​h​a​n​g​e​s​ ​u​n​t​i​l​ ​y​o​u​ ​a​p​p​r​o​v​e​,​ ​a​n​d​ ​a​p​p​r​o​v​a​l​ ​c​a​n​n​o​t​ ​w​e​a​k​e​n​ ​t​h​e​ ​l​i​m​i​t​s​ ​e​n​f​o​r​c​e​d​ ​a​t​ ​e​x​e​c​u​t​i​o​n​ ​t​i​m​e​.
+		 */
+		allowProposalsHint: string
 		/**
 		 * M​a​x​ ​l​e​s​s​o​n​s​ ​r​e​c​a​l​l​e​d
 		 */
@@ -6858,6 +6920,56 @@ export type TranslationFunctions = {
 		 */
 		loading: () => LocalizedString
 	}
+	proposals: {
+		/**
+		 * Suggested strategy changes
+		 */
+		title: () => LocalizedString
+		/**
+		 * The trader suggested these after reviewing its own record. Nothing changes until you approve. Approving cannot weaken the limits enforced at execution time.
+		 */
+		explainer: () => LocalizedString
+		/**
+		 * Approve
+		 */
+		approve: () => LocalizedString
+		/**
+		 * Reject
+		 */
+		reject: () => LocalizedString
+		/**
+		 * Applied. Running traders pick it up on their next cycle.
+		 */
+		approved: () => LocalizedString
+		/**
+		 * Could not apply this change
+		 */
+		approveFailed: () => LocalizedString
+		/**
+		 * Could not reject this proposal
+		 */
+		rejectFailed: () => LocalizedString
+		/**
+		 * increases risk
+		 */
+		increasesRisk: () => LocalizedString
+		/**
+		 * Expected effect
+		 */
+		expected: () => LocalizedString
+		/**
+		 * The model asked for {original} — pulled back to the allowed range.
+		 */
+		clamped: (arg: { original: unknown }) => LocalizedString
+		/**
+		 * This loosens a risk limit
+		 */
+		confirmRiskTitle: () => LocalizedString
+		/**
+		 * You are about to change {param} from {from} to {to}, which allows larger or more frequent exposure. Continue?
+		 */
+		confirmRiskBody: (arg: { from: unknown, param: unknown, to: unknown }) => LocalizedString
+	}
 	learning: {
 		/**
 		 * Learned lessons
@@ -7045,6 +7157,14 @@ export type TranslationFunctions = {
 		 * After each position closes, the model reviews what it believed at entry against what actually happened, and records any transferable lesson. New lessons stay on probation until seen more than once, or until you promote them by hand.
 		 */
 		learningModeHint: () => LocalizedString
+		/**
+		 * Let it propose strategy changes
+		 */
+		allowProposals: () => LocalizedString
+		/**
+		 * The periodic review may suggest changes to the risk parameters above. Suggestions land in a review queue on the trader page — nothing changes until you approve, and approval cannot weaken the limits enforced at execution time.
+		 */
+		allowProposalsHint: () => LocalizedString
 		/**
 		 * Max lessons recalled
 		 */

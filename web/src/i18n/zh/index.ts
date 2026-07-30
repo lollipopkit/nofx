@@ -974,6 +974,22 @@ const zh = {
     },
 
     // Strategy Studio Page
+    proposals: {
+      title: '策略调整建议',
+      explainer:
+        '这些是交易员复盘自己的记录后提出的建议。在你批准之前不会有任何改动,且批准也无法削弱执行时强制生效的风控限制。',
+      approve: '批准',
+      reject: '驳回',
+      approved: '已生效,运行中的交易员会在下一轮拾取。',
+      approveFailed: '无法应用此改动',
+      rejectFailed: '驳回失败',
+      increasesRisk: '风险上升',
+      expected: '预期效果',
+      clamped: '模型原本要求 {original},已拉回到允许范围内。',
+      confirmRiskTitle: '这会放松风控',
+      confirmRiskBody:
+        '你即将把 {param} 从 {from} 改为 {to},这会允许更大或更频繁的敞口。确定继续吗?',
+    },
     learning: {
       title: '已学到的经验',
       counts: '{active} 条生效 · {shadow} 条观察中',
@@ -1027,6 +1043,9 @@ const zh = {
       learningMode: '从已平仓交易中学习',
       learningModeHint:
         '每笔平仓后,模型会拿当初开仓时的判断与实际结果对照,把可迁移的教训记下来。新教训默认处于观察期,要被再次印证或你手动提升后才会真正参与决策。',
+      allowProposals: '允许它提出策略调整建议',
+      allowProposalsHint:
+        '定期复盘可以对上面的风控参数提出调整建议。建议会进入交易员页面的待审列表 —— 在你批准之前不会有任何改动,且批准也无法削弱执行时强制生效的限制。',
       maxLessons: '最多召回教训数',
       lessonBudget: '提示词预算',
       lessonBudgetHint: '每笔平仓多一次 AI 调用,每小时最多 6 次。',
